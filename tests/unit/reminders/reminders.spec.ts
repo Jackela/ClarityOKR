@@ -42,6 +42,11 @@ describe('#54 reminders: KR 7 days', () => {
     const now = new Date(Date.parse(at) + STALE_AFTER_MS + 1000);
     expect(isKrStale(kr({ createdAt: at, lastRecordedAt: now.toISOString() }), now)).toBe(false);
   });
+  it('an unparsable timestamp is never stale', () => {
+    const now = new Date('2027-01-01T00:00:00Z');
+    expect(isKrStale(kr({ createdAt: 'not a date' }), now)).toBe(false);
+    expect(isKrStale(kr({ lastRecordedAt: 'not a date' }), now)).toBe(false);
+  });
   it('done and removed KRs never are', () => {
     const now = new Date('2027-01-01T00:00:00Z');
     expect(isKrStale(kr({ status: 'done' }), now)).toBe(false);
