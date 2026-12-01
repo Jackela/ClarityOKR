@@ -1116,3 +1116,60 @@ describe('closed-loop IPC handlers (real OkrStore on a temp database)', () => {
     });
   });
 });
+
+describe('registration order (T-26 PR-G1: the handler split keeps the channel set and order)', () => {
+  function registered(optional: boolean): string[] {
+    const ipc = new FakeIpcMain();
+    const stub = {} as never;
+    registerClosedLoopHandlers(ipc as never, {
+      store: stub,
+      exportService: stub,
+      clipboard: { writeText: jest.fn() },
+      ...(optional ? { importService: stub, regenerate: jest.fn() as never } : {}),
+    });
+    return [...ipc.handlers.keys()];
+  }
+
+  it('without the optional import service and regeneration', () => {
+    expect(registered(false)).toEqual([
+      IPC_CHANNELS.OKR_LIST,
+      IPC_CHANNELS.OKR_OPEN,
+      IPC_CHANNELS.OKR_PIN,
+      IPC_CHANNELS.OKR_SET_PERIOD,
+      IPC_CHANNELS.KR_SET_PROGRESS,
+      IPC_CHANNELS.KR_REVERT_PROGRESS,
+      IPC_CHANNELS.KR_PROGRESS_HISTORY,
+      IPC_CHANNELS.KR_REPLACE_PROGRESS,
+      IPC_CHANNELS.REVIEW_GET,
+      IPC_CHANNELS.REVIEW_SAVE,
+      IPC_CHANNELS.EXPORT_SAVE,
+      IPC_CHANNELS.EXPORT_BACKUP,
+      IPC_CHANNELS.CLIPBOARD_EXPORT,
+      IPC_CHANNELS.EXPORT_REVEAL,
+    ]);
+  });
+
+  it('with both', () => {
+    expect(registered(true)).toEqual([
+      IPC_CHANNELS.OKR_LIST,
+      IPC_CHANNELS.OKR_REGENERATE_KRS,
+      IPC_CHANNELS.OKR_OPEN,
+      IPC_CHANNELS.OKR_PIN,
+      IPC_CHANNELS.OKR_SET_PERIOD,
+      IPC_CHANNELS.KR_SET_PROGRESS,
+      IPC_CHANNELS.KR_REVERT_PROGRESS,
+      IPC_CHANNELS.KR_PROGRESS_HISTORY,
+      IPC_CHANNELS.KR_REPLACE_PROGRESS,
+      IPC_CHANNELS.REVIEW_GET,
+      IPC_CHANNELS.REVIEW_SAVE,
+      IPC_CHANNELS.EXPORT_SAVE,
+      IPC_CHANNELS.EXPORT_BACKUP,
+      IPC_CHANNELS.CLIPBOARD_EXPORT,
+      IPC_CHANNELS.IMPORT_PICK,
+      IPC_CHANNELS.IMPORT_COMMIT,
+      IPC_CHANNELS.IMPORT_RETRY,
+      IPC_CHANNELS.IMPORT_DISCARD,
+      IPC_CHANNELS.EXPORT_REVEAL,
+    ]);
+  });
+});
