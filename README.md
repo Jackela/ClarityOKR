@@ -375,7 +375,7 @@ pwsh scripts/act-run-ci.ps1
 pwsh scripts/act-run-ci.ps1 -Job all
 ```
 
-For complete setup instructions, see **[docs/ci-simulation.md](docs/ci-simulation.md)**.
+For complete setup instructions, see **[docs/ci.md](docs/ci.md)**.
 
 ### E2E Testing
 
