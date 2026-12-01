@@ -17,6 +17,15 @@
  * note opens with its sandboxed preload and its always-on-top switch works, and a value encrypted
  * with safeStorage (DPAPI / Keychain / libsecret) on the first launch decrypts on the second.
  *
+ * Window shell on the installed app (#200), second run: the tray icon was created (no 「Could
+ * not create the tray icon」; on Windows / Linux the sticky note, as the last visible window,
+ * still only hides, which is N15's tray check), `activate` (what a macOS Dock click sends) brings
+ * the hidden sticky note back, and launching the installed executable a second time hands over
+ * to the running app (OS single-instance lock): the new process exits with code 0 and the
+ * sticky note is shown. Windows only, a third run: an unsaved review edit, then
+ * `query-session-end` + `session-end` (log off / shut down, N16 / N22) → the app exits with
+ * code 0 without the confirmation, the edit is kept as a draft (#110) and the database is intact.
+ *
  * Env:
  * - SMOKE_APP_EXECUTABLE  installed executable (required)
  * - SMOKE_USER_DATA_DIR   where the app's userData is expected (required; must not exist yet)
@@ -24,7 +33,8 @@
  * - SMOKE_ARTIFACTS_DIR   screenshots and app logs (default: test output dir)
  * - SMOKE_LABEL           name used in artifact files (e.g. `win-nsis`)
  */
-import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
@@ -190,14 +200,18 @@ async function listedTitles(page: Page): Promise<string[]> {
  * - `menu`: the app's own 「退出」 (application menu, CmdOrCtrl+Q; the tray item calls the same
  *   action);
  * - `external`: a plain `app.quit()` from outside the app's own actions, which is what the
- *   macOS Dock 「退出」 and a log out / shut down do (#199).
+ *   macOS Dock 「退出」 and a log out / shut down do (#199);
+ * - `session-end`: Windows' `query-session-end` then `session-end` on every window (log off /
+ *   shut down, N16), then the quit the end of the session brings:
+ *   the app quits without the confirmation even with unsaved edits (N22).
  */
-type QuitVia = 'menu' | 'external';
+type QuitVia = 'menu' | 'external' | 'session-end';
 
 /**
- * Quits (see `QuitVia`) and waits for the process to end with exit code 0. Nothing is unsaved,
- * so no confirmation is asked. Node waits for the attached inspector before it exits, so the
- * Playwright connection is closed once the app is on its way out.
+ * Quits (see `QuitVia`) and waits for the process to end with exit code 0. Nothing is unsaved
+ * (or, for `session-end`, the confirmation is skipped), so no confirmation is asked. Node
+ * waits for the attached inspector before it exits, so the Playwright connection is closed once
+ * the app is on its way out.
  */
 async function quit(launched: Launched, via: QuitVia): Promise<void> {
   const child = launched.app.process();
@@ -205,7 +219,7 @@ async function quit(launched: Launched, via: QuitVia): Promise<void> {
     if (child.exitCode !== null) done(child.exitCode);
     else child.once('exit', (code) => done(code));
   });
-  const what = via === 'menu' ? '「退出」' : 'app.quit()';
+  const what = { menu: '「退出」', external: 'app.quit()', 'session-end': 'session end' }[via];
   const clicked =
     via === 'external'
       ? await launched.app.evaluate(({ app }) => {
@@ -213,8 +227,22 @@ async function quit(launched: Launched, via: QuitVia): Promise<void> {
           setTimeout(() => app.quit(), 0);
           return true;
         })
-      : await clickMenuQuit(launched);
-  expect(clicked, via === 'menu' ? 'application menu has 「退出」' : 'app.quit() scheduled').toBe(
+      : via === 'session-end'
+        ? await launched.app.evaluate(({ app, BrowserWindow }) => {
+            // what Windows sends to every top-level window on log off / shut down:
+            // WM_QUERYENDSESSION, then WM_ENDSESSION
+            const windows = BrowserWindow.getAllWindows();
+            setTimeout(() => {
+              for (const w of windows) w.emit('query-session-end');
+              for (const w of windows) w.emit('session-end');
+              // then the session's end closes the app (Windows ends the process); with the
+              // gate opened by `session-end` this quit is not held for the confirmation
+              app.quit();
+            }, 0);
+            return windows.length > 0;
+          })
+        : await clickMenuQuit(launched);
+  expect(clicked, via === 'menu' ? 'application menu has 「退出」' : `${what} scheduled`).toBe(
     true,
   );
   await expect
@@ -361,6 +389,132 @@ async function expectProgressAndReview(page: Page, okrId: string): Promise<void>
   }).toEqual(REVIEW);
 }
 
+/** Opens the sticky note from 「重开便签」 in the main window. */
+async function openSticky(launched: Launched): Promise<Page> {
+  await launched.main.getByTestId('sticky-reopen').click();
+  let sticky: Page | undefined;
+  await expect
+    .poll(
+      () => {
+        sticky = launched.app.windows().find((w) => w.url().includes('view=sticky'));
+        return sticky !== undefined;
+      },
+      { timeout: 30_000 * SLOW, message: 'the sticky note opens' },
+    )
+    .toBe(true);
+  await sticky!.waitForLoadState('domcontentloaded');
+  return sticky!;
+}
+
+/** Visible state of the sticky note window (null: there is none). */
+const stickyVisible = (app: ElectronApplication): Promise<boolean | null> =>
+  app.evaluate(({ BrowserWindow }) => {
+    const sticky = BrowserWindow.getAllWindows().find((w) =>
+      w.webContents.getURL().includes('view=sticky'),
+    );
+    return sticky ? sticky.isVisible() : null;
+  });
+
+/** Shows or hides the windows that are not the sticky note (the main window). */
+const setMainVisible = (app: ElectronApplication, visible: boolean): Promise<void> =>
+  app.evaluate(({ BrowserWindow }, show) => {
+    for (const w of BrowserWindow.getAllWindows()) {
+      if (w.webContents.getURL().includes('view=sticky')) continue;
+      if (show) w.show();
+      else w.hide();
+    }
+  }, visible);
+
+const hideStickyWindow = (app: ElectronApplication): Promise<void> =>
+  app.evaluate(({ BrowserWindow }) => {
+    for (const w of BrowserWindow.getAllWindows()) {
+      if (w.webContents.getURL().includes('view=sticky')) w.hide();
+    }
+  });
+
+/**
+ * Starts the installed executable again, the way a second double-click / Start menu / Finder
+ * launch does, and waits for that process to end. Its output goes to `<label>-<run>-app.log`.
+ */
+function launchAgain(mockUrl: string, run: string): Promise<number | null | 'timeout'> {
+  const logFile = join(artifactsDir(), `${LABEL}-${run}-app.log`);
+  const child = spawn(EXECUTABLE, EXTRA_ARGS, {
+    env: productionEnv(mockUrl),
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  child.stdout?.on('data', (d: Buffer) => appendFileSync(logFile, d));
+  child.stderr?.on('data', (d: Buffer) => appendFileSync(logFile, d));
+  return new Promise((done) => {
+    const timer = setTimeout(() => {
+      child.kill();
+      done('timeout');
+    }, 60_000 * SLOW);
+    child.once('exit', (code) => {
+      clearTimeout(timer);
+      done(code);
+    });
+    child.once('error', (error) => {
+      clearTimeout(timer);
+      appendFileSync(logFile, `spawn error: ${String(error)}\n`);
+      done(null);
+    });
+  });
+}
+
+/**
+ * #200: the window shell on the installed app — tray created, `activate` (Dock click) and a
+ * second launch (single-instance lock) both bring the hidden sticky note back.
+ */
+async function checkShell(launched: Launched, mockUrl: string, shots: string): Promise<void> {
+  const sticky = await openSticky(launched);
+  await expect(sticky.getByTestId('sticky-objective')).toContainText(TITLE);
+  await expect.poll(() => stickyVisible(launched.app)).toBe(true);
+  const facts: Record<string, unknown> = { platform: process.platform };
+
+  // tray: created (the failure is logged), and on Windows / Linux N15 sees it — with the main
+  // window hidden the sticky note is the last visible window, and 「隐藏」 still only hides
+  expect(launched.log.join(''), 'tray icon created').not.toContain(
+    'Could not create the tray icon',
+  );
+  await setMainVisible(launched.app, false);
+  const state = await invoke(sticky, 'clarityokr:window:get-state');
+  expect(state.ok, JSON.stringify(state)).toBe(true);
+  facts.hideQuitsWithOnlyStickyVisible = state.data.hideQuits;
+  expect(state.data.hideQuits, 'N15: the tray is there, so hiding the last window only hides').toBe(
+    false,
+  );
+  await setMainVisible(launched.app, true);
+
+  // `activate` (a macOS Dock click; also sent on a re-open from Finder) shows the sticky note
+  await hideStickyWindow(launched.app);
+  await expect.poll(() => stickyVisible(launched.app)).toBe(false);
+  facts.dock = await launched.app.evaluate(({ app }) => (app.dock ? 'present' : 'none'));
+  if (process.platform === 'darwin') expect(facts.dock, 'app.dock on macOS').toBe('present');
+  await launched.app.evaluate(({ app }) => {
+    app.emit('activate', {}, false);
+  });
+  await expect
+    .poll(() => stickyVisible(launched.app), { message: 'activate shows the sticky note' })
+    .toBe(true);
+
+  // a second launch of the installed executable: hands over and exits 0; the sticky note shows
+  await hideStickyWindow(launched.app);
+  await expect.poll(() => stickyVisible(launched.app)).toBe(false);
+  const code = await launchAgain(mockUrl, 'second-instance');
+  facts.secondInstanceExit = code;
+  writeFileSync(join(shots, `${LABEL}-shell.json`), JSON.stringify(facts, null, 2));
+  expect(code, 'the second launch exits with code 0').toBe(0);
+  await expect
+    .poll(() => stickyVisible(launched.app), {
+      timeout: 30_000 * SLOW,
+      message: 'the running app shows the sticky note',
+    })
+    .toBe(true);
+  expect(launched.log.join('')).toContain('Second launch: showing the sticky note');
+  expect(launched.app.process().exitCode, 'the first app keeps running').toBeNull();
+  await sticky.screenshot({ path: join(shots, `${LABEL}-4-second-launch-sticky.png`) });
+}
+
 const stickyOnTop = (app: ElectronApplication): Promise<boolean | null> =>
   app.evaluate(({ BrowserWindow }) => {
     const sticky = BrowserWindow.getAllWindows().find((w) =>
@@ -374,19 +528,7 @@ const stickyOnTop = (app: ElectronApplication): Promise<boolean | null> =>
  * 「窗口始终在最前」 switch really changes the window's always-on-top state (then back).
  */
 async function checkSticky(launched: Launched, shots: string): Promise<void> {
-  await launched.main.getByTestId('sticky-reopen').click();
-  let sticky: Page | undefined;
-  await expect
-    .poll(
-      () => {
-        sticky = launched.app.windows().find((w) => w.url().includes('view=sticky'));
-        return sticky !== undefined;
-      },
-      { timeout: 30_000 * SLOW, message: 'the sticky note opens' },
-    )
-    .toBe(true);
-  const page = sticky!;
-  await page.waitForLoadState('domcontentloaded');
+  const page = await openSticky(launched);
   expect(
     await page.evaluate(
       () => typeof (window as unknown as { clarifyOkr?: { invoke?: unknown } }).clarifyOkr?.invoke,
@@ -443,7 +585,7 @@ const decryptMarker = (app: ElectronApplication, cipher: string): Promise<string
   }, cipher);
 
 test('installed app: fresh profile → OKR, progress, review → quit → relaunch → all still there', async () => {
-  test.setTimeout(300_000 * SLOW);
+  test.setTimeout(420_000 * SLOW);
   expect(EXECUTABLE, 'SMOKE_APP_EXECUTABLE').not.toBe('');
   expect(existsSync(EXECUTABLE), `${EXECUTABLE} exists`).toBe(true);
   expect(USER_DATA, 'SMOKE_USER_DATA_DIR').not.toBe('');
@@ -505,8 +647,29 @@ test('installed app: fresh profile → OKR, progress, review → quit → relaun
         );
       }
       await second.main.screenshot({ path: join(shots, `${LABEL}-3-relaunch.png`) });
+      await checkShell(second, mock.getUrl(), shots);
+      await expect.poll(() => listedTitles(second.main)).toEqual([TITLE]);
     });
     checkDatabase();
+
+    // ---------- Windows: log off / shut down with an unsaved edit (N16 / N22) ----------
+    if (process.platform === 'win32') {
+      const third = await launch(mock.getUrl(), 'third');
+      await using(third, join(shots, `${LABEL}-third-failure.png`), 'session-end', async () => {
+        await expectShippedApp(third);
+        const sticky = await openSticky(third);
+        await sticky.getByTestId('tab-review').click();
+        await sticky.getByTestId('review-wentWell').fill('安装冒烟：注销时还没保存');
+        await sticky.screenshot({ path: join(shots, `${LABEL}-5-unsaved-before-session-end.png`) });
+      });
+      expect(third.log.join('')).toContain(
+        'The session is ending; quitting without the confirmation',
+      );
+      const draft = join(USER_DATA, 'drafts', 'sticky.json');
+      expect(existsSync(draft), `${draft} written on session end`).toBe(true);
+      expect(readFileSync(draft, 'utf8')).toContain('安装冒烟：注销时还没保存');
+      checkDatabase();
+    }
   } finally {
     await mock.stop();
   }
