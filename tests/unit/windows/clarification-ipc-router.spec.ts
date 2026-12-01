@@ -107,3 +107,96 @@ it('rejects invalid edits before persistence or broadcasts', async () => {
   expect(save).not.toHaveBeenCalled();
   expect(send).not.toHaveBeenCalled();
 });
+
+// T-26 PR-G4: registerHandlers was split into one factory per channel. This pins the exact
+// channels, their order and handle-vs-on, and that each handler reads its deps at registration.
+it('registers the same channels in the same order (handle vs on)', () => {
+  const calls: string[] = [];
+  const deps = {
+    ipcMain: {
+      handle: (channel: string) => calls.push(`handle:${channel}`),
+      on: (channel: string) => calls.push(`on:${channel}`),
+    },
+    getAllWebContents: () => [],
+    sessionManager: {},
+    promptHandler: {},
+    responseHandler: {},
+    draftHandler: {},
+    okrRepository: {},
+    stickyWindowManager: {},
+    actionLogService: {},
+  } as unknown as ClarificationIpcRouterDeps;
+  ClarificationIpcRouter.registerHandlers(deps);
+  expect(calls).toEqual([
+    `handle:${IPC_CHANNELS.CLARIFICATION_PROMPT}`,
+    `on:${IPC_CHANNELS.CLARIFICATION_RESPOND}`,
+    `handle:${IPC_CHANNELS.LLM_NEXT_QUESTION}`,
+    `handle:${IPC_CHANNELS.LLM_GENERATE_DRAFT}`,
+    `handle:${IPC_CHANNELS.OKR_UPDATE}`,
+    `handle:${IPC_CHANNELS.STICKY_REOPEN}`,
+    `handle:${IPC_CHANNELS.OKR_LATEST}`,
+    `handle:${IPC_CHANNELS.OKR_GENERATE}`,
+  ]);
+});
+
+it('binds the deps given at registration, not ones swapped in later', async () => {
+  const handlers = new Map<string, (event: unknown, payload?: unknown) => Promise<unknown>>();
+  const loadLatest = jest.fn<() => Promise<unknown>>().mockResolvedValue({ id: 'okr-1' });
+  const deps = {
+    ipcMain: {
+      handle: (channel: string, handler: (event: unknown, payload?: unknown) => Promise<unknown>) =>
+        handlers.set(channel, handler),
+      on: jest.fn(),
+    },
+    getAllWebContents: () => [],
+    sessionManager: {},
+    promptHandler: {},
+    responseHandler: {},
+    draftHandler: {},
+    okrRepository: { loadLatest },
+    stickyWindowManager: {},
+    actionLogService: {},
+  } as unknown as ClarificationIpcRouterDeps;
+  ClarificationIpcRouter.registerHandlers(deps);
+  (deps as { okrRepository: unknown }).okrRepository = {
+    loadLatest: () => Promise.reject(new Error('late swap must not be used')),
+  };
+  await expect(handlers.get(IPC_CHANNELS.OKR_LATEST)?.({})).resolves.toEqual({ id: 'okr-1' });
+  expect(loadLatest).toHaveBeenCalledTimes(1);
+});
+
+it('LLM_NEXT_QUESTION and LLM_GENERATE_DRAFT reject legacy payloads without a session and unknown payloads', async () => {
+  const handlers = new Map<string, (event: unknown, payload?: unknown) => Promise<unknown>>();
+  const deps = {
+    ipcMain: {
+      handle: (channel: string, handler: (event: unknown, payload?: unknown) => Promise<unknown>) =>
+        handlers.set(channel, handler),
+      on: jest.fn(),
+    },
+    getAllWebContents: () => [],
+    sessionManager: { getCurrentSessionId: () => null },
+    promptHandler: {},
+    responseHandler: {},
+    draftHandler: {},
+    okrRepository: {},
+    stickyWindowManager: {},
+    actionLogService: {},
+  } as unknown as ClarificationIpcRouterDeps;
+  ClarificationIpcRouter.registerHandlers(deps);
+  const context = { turns: [] };
+  await expect(
+    handlers.get(IPC_CHANNELS.LLM_NEXT_QUESTION)?.(
+      {},
+      { context, lastChoice: { questionId: 'q1', optionId: 'a' } },
+    ),
+  ).rejects.toThrow('No active session found');
+  await expect(handlers.get(IPC_CHANNELS.LLM_NEXT_QUESTION)?.({}, { nope: 1 })).rejects.toThrow(
+    'Invalid payload format for LLM_NEXT_QUESTION',
+  );
+  await expect(handlers.get(IPC_CHANNELS.LLM_GENERATE_DRAFT)?.({}, { context })).rejects.toThrow(
+    'No active session found',
+  );
+  await expect(handlers.get(IPC_CHANNELS.LLM_GENERATE_DRAFT)?.({}, { nope: 1 })).rejects.toThrow(
+    'Invalid payload format for LLM_GENERATE_DRAFT',
+  );
+});
