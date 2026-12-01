@@ -872,7 +872,6 @@ pnpm run test:unit
 pnpm run test:component
 pnpm run test:integration
 pnpm run test:e2e
-pnpm run test:performance
 ```
 
 #### Verification Commands
