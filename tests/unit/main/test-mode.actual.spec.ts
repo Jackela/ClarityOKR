@@ -15,8 +15,8 @@ import {
   initializeTestMode,
   getTestMode,
   isTestModeEnabled,
-} from '@clarityokr/main/test-mode/index';
-import type { TestModeDependencies } from '@clarityokr/main/test-mode/index';
+} from '@clarityokr/main/test-mode/global';
+import type { TestModeDependencies } from '@clarityokr/main/test-mode/types';
 
 const okr: OKRDocument = {
   id: 'synthetic-okr',
