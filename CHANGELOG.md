@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- 发布版的界面现在真正按「生产」配置构建：此前 `angular.json` 没有为生产构建替换环境文件，安装包里的界面一直用的是开发配置（`production: false`、日志级别 DEBUG）。现在 `ng build`（含 CI、Release 与安装包）默认使用 `environment.prod.ts`（`production: true`、日志级别 ERROR），`ng serve` 本地开发仍用 `environment.ts`。用户可见的变化：开发者工具控制台不再输出调试 / 信息级日志；澄清向导若遇到不合法的状态跳转，会记录错误并停留在当前步骤，而不是抛出异常。界面外观不变。构建后会检查界面包确实带着生产配置（`scripts/check-renderer-env.mjs`，CI 的 `build:ci` 与 `test:release-config` 都会执行）。
+- 发布版的界面现在真正按「生产」配置构建：此前 `angular.json` 没有为生产构建替换环境文件，安装包里的界面一直用的是开发配置（`production: false`、日志级别 DEBUG）。现在 `ng build`（含 CI、Release 与安装包）默认使用 `environment.prod.ts`（`production: true`、日志级别 ERROR），`ng serve` 本地开发仍用 `environment.ts`。日志级别也改为在界面启动时就生效（原先在启动完成后才设置，启动阶段的调试日志总会输出）。用户可见的变化：开发者工具控制台不再输出调试 / 信息级日志；澄清向导若遇到不合法的状态跳转，会记录错误并停留在当前步骤，而不是抛出异常。界面外观不变。构建后会检查界面包确实带着生产配置（`scripts/check-renderer-env.mjs`，CI 的 `build:ci` 与 `test:release-config` 都会执行）。
 
 ### Internal
 

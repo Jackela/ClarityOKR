@@ -22,22 +22,24 @@ import { GlobalErrorHandler } from './app/core/error-handler';
 import { Logger } from './app/core/services/logger.service';
 import { environment } from './environments/environment';
 
+function createLogger(): Logger {
+  const logger = new Logger();
+  logger.setLevel(environment.logLevel);
+  return logger;
+}
+
 bootstrapApplication(AppComponent, {
   providers: [
     provideZoneChangeDetection(),
     { provide: 'LlmGateway', useClass: IpcLlmGateway },
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
-    Logger,
+    // The level is set before anything logs (an app initializer or a constructor), not after bootstrap.
+    { provide: Logger, useFactory: createLogger },
     // #84 review: reminders run in every window that can show the note (the main-window
     // results panel and the sticky shell), not only inside the shell.
     provideAppInitializer(() => inject(ReminderStore).start()),
   ],
-})
-  .then((appRef) => {
-    const logger = appRef.injector.get<Logger>(Logger);
-    logger.setLevel(environment.logLevel);
-  })
-  .catch((err: unknown) => {
-    const logger = new Logger();
-    logger.error(err);
-  });
+}).catch((err: unknown) => {
+  const logger = new Logger();
+  logger.error(err);
+});
