@@ -89,7 +89,7 @@
     "jest-preset-angular": "17.0.3",
     "prettier": "^3.10.1",
     "rimraf": "^6.1.4",
-    "typescript": "~6.0.3"
+    "typescript": "~7.0.2"
   },
   "pnpm": {
     "overrides": {
