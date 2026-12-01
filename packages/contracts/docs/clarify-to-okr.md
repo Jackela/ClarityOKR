@@ -1,307 +1,45 @@
-# Clarify-to-OKR Documentation
+# Clarify-to-OKR contracts
 
-This document describes the complete Clarify-to-OKR flow, including the clarification wizard and US3 Editable OKR Control features.
+The shared types and IPC channels for the clarify → generate → edit → export flow. The code is the source of truth. This page only maps it.
 
-## Overview
+| What                                                               | File                                                            |
+| ------------------------------------------------------------------ | --------------------------------------------------------------- |
+| Types                                                              | `packages/contracts/src/clarify-to-okr.contract.ts`             |
+| Zod schemas                                                        | `packages/contracts/src/validators/clarify-to-okr.validator.ts` |
+| Channel names                                                      | `packages/contracts/src/ipc-channels.ts`                        |
+| Closed-loop payloads (progress, review, export, import, reminders) | `packages/contracts/src/closed-loop-ipc/`                       |
 
-The Clarify-to-OKR flow converts fuzzy user intent into actionable Objectives and Key Results through:
+## Flow
 
-1. **Clarification Phase** — Guided Q&A to refine ambiguous statements
-2. **Generation Phase** — LLM-powered OKR creation
-3. **Edit Mode** — Manual refinement and regeneration (US3)
-4. **Export Phase** — Clipboard export for external use
+1. **Clarify.** The renderer sends the user's intent. The main process opens a `ClarificationSession` (`collecting`) and returns `ClarificationPrompt`s with 2–5 `ClarificationOption`s each. The user's choices are recorded as `ClarificationSelection`s. See [clarification-state-machine.md](../../../docs/clarification-state-machine.md).
+2. **Generate.** `LLM_GENERATE_DRAFT` asks the model for a draft. The resulting `OKRDocument` is broadcast to every window on `OKR_GENERATE`.
+3. **Edit.** `OKR_UPDATE` validates the editable fields with `updateOKRRequestSchema`, saves the document, broadcasts it on `OKR_GENERATE` and logs an `edit` action. (`OKRDocument.manualEdits` / `ManualEditRecord` are still part of the type, but nothing fills them today; the list is always empty.)
+4. **Regenerate key results.** `OKR_REGENERATE_KRS` → `KrRegenerationService` (`app/main/src/regenerate/kr-regeneration.service.ts`). The model proposes a new KR set for the existing objective, and progress is kept on KR ids the model returns. There is no whole-document regenerate.
+5. **Export.**
+   - `CLIPBOARD_EXPORT` (`{ okrId }`) copies the same Markdown as the `.md` export to the system clipboard.
+   - `EXPORT_SAVE` (`{ okrId, format: 'md' | 'json' }`) writes a file.
+   - `EXPORT_BACKUP` writes a full backup.
 
-## Entities
+## Clarification channels
 
-- `ClarificationSession` — Captures the question-answer history, status, and confidence metrics
-- `ClarificationPrompt` & `ClarificationOption` — Represent agent-issued questions with mutually exclusive options
-- `OKRDocument` — Tracks the Objective, Key Results, manual edits, and regeneration policy
-- `UserActionLogEntry` — Records user-triggered operations such as generate, regenerate, edit, and copy
+| Channel                 | Payload                                                                                                  |
+| ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| `CLARIFICATION_PROMPT`  | `ClarificationPromptRequest` `{ sessionId, intent }` → `ClarificationPromptResponse` `{ prompt }`        |
+| `CLARIFICATION_RESPOND` | `ClarificationOptionSelection` `{ sessionId, promptId, optionId }`                                       |
+| `LLM_NEXT_QUESTION`     | `{ sessionId, currentQuestionId, context }`; the older `{ context, lastChoice }` shape is still accepted |
+| `LLM_GENERATE_DRAFT`    | `{ sessionId }`; the older `{ context }` shape is still accepted                                         |
 
----
+## Validation
 
-## Edit Mode
+Every request is parsed in the main process before a handler runs:
 
-Edit Mode allows users to manually refine generated OKRs before finalizing them. This addresses real-world scenarios where LLM output needs human adjustment for accuracy and context.
+- **Clarification channels** use the Zod schemas. An invalid payload rejects the `invoke` with an error.
+- **Closed-loop channels** use the `closed-loop-ipc` validators. An invalid payload gets an `IpcResult` failure with code `INVALID_REQUEST`.
 
-### Features
+Either way, an invalid payload never reaches a service. Timestamps are ISO-8601 strings.
 
-**Inline Editing**
+`IPC_CHANNELS.SESSION_PERSIST` and `PersistClarificationRequest` are still defined, but no handler is registered for them. Sessions are saved inside the main process.
 
-- Click any Objective or Key Result text to enter edit mode
-- Real-time validation prevents empty values
-- Changes are tracked separately from the original generation
+## Action log
 
-**Visual Indicators**
-
-- Edited fields show a subtle highlight
-- A badge indicates "Modified" status
-- Original value available via tooltip
-
-**Edit Persistence**
-
-- Manual edits survive regeneration when using `append` strategy
-- Edit history stored in `manualEdits` array with timestamps
-
-### Activation Flow
-
-```
-Generated OKR Display
-        ↓
-   User clicks text
-        ↓
-   Inline editor appears
-        ↓
-   User types changes
-        ↓
-   Save or Cancel
-        ↓
-   Record in manualEdits log
-```
-
----
-
-## Key-result regeneration
-
-Whole-document regenerate request/response types were removed. The supported path is key-result regeneration via `KrRegenerationService` (main `app/main/src/regenerate/kr-regeneration.service.ts`), which asks the model for a new KR set on an existing objective and keeps progress on ids the model returns.
-
----
-
-## Clipboard Export
-
-Export OKRs to clipboard in multiple formats for easy sharing and integration with external tools.
-
-### API
-
-**Request: `ClipboardExportRequest`**
-
-```typescript
-interface ClipboardExportRequest {
-  okrDocumentId: string;
-  format: 'markdown' | 'plain' | 'json';
-  includeMetadata?: boolean; // Include generation timestamp, version
-}
-```
-
-**Response: `ClipboardExportResult`**
-
-```typescript
-interface ClipboardExportResult {
-  success: boolean;
-  format: string;
-  content: string;
-  charCount: number;
-  copiedAt: string; // ISO-8601 timestamp
-}
-```
-
-### Markdown Format
-
-Default format optimized for Notion, Confluence, and GitHub.
-
-```markdown
-# Objective
-
-Improve team productivity by 25% in Q3
-
-## Key Results
-
-1. Reduce average ticket resolution time from 5 days to 3 days
-2. Increase sprint velocity from 35 to 45 story points
-3. Achieve 90% test coverage across all critical paths
-4. Deploy to production at least twice per week
-
----
-
-_Generated by ClarityOKR on 2026-03-27_
-_Last edited: 2026-03-27 14:32:00_
-```
-
-### Plain Text Format
-
-Simple format for email and messaging apps.
-
-```
-Objective: Improve team productivity by 25% in Q3
-
-Key Results:
-• Reduce average ticket resolution time from 5 days to 3 days
-• Increase sprint velocity from 35 to 45 story points
-• Achieve 90% test coverage across all critical paths
-• Deploy to production at least twice per week
-```
-
-### JSON Format
-
-Machine-readable format for integrations.
-
-```json
-{
-  "objective": "Improve team productivity by 25% in Q3",
-  "keyResults": [
-    {
-      "id": "kr_001",
-      "description": "Reduce average ticket resolution time from 5 days to 3 days",
-      "target": "3 days",
-      "baseline": "5 days"
-    }
-  ],
-  "generatedAt": "2026-03-27T10:00:00Z",
-  "manualEdits": []
-}
-```
-
----
-
-## Data Model
-
-Updated data model for US3 including manual edits tracking.
-
-### OKRDocument
-
-```typescript
-interface OKRDocument {
-  id: string;
-  sessionId: string;
-
-  // Core content
-  objective: string;
-  keyResults: KeyResult[];
-
-  // Versioning and generation
-  generationId: string;
-  generationTimestamp: string;
-  version: number;
-
-  // US3: Manual edits tracking
-  manualEdits: ManualEdit[];
-
-  // Metadata
-  status: 'draft' | 'finalized' | 'archived';
-  tags?: string[];
-}
-
-interface KeyResult {
-  id: string;
-  description: string;
-  target?: string;
-  baseline?: string;
-  confidence?: number; // 0-1, LLM confidence
-}
-
-interface ManualEdit {
-  id: string;
-  field: 'objective' | `kr_${number}`;
-  previousValue: string;
-  newValue: string;
-  editedAt: string;
-  generationVersion: number;
-}
-```
-
-### UserActionLogEntry
-
-```typescript
-interface UserActionLogEntry {
-  id: string;
-  timestamp: string;
-  action: 'generate' | 'regenerate' | 'edit' | 'copy' | 'export';
-
-  // Context
-  sessionId?: string;
-  okrDocumentId?: string;
-
-  // Action details
-  details: {
-    strategy?: 'overwrite' | 'append';
-    format?: 'markdown' | 'plain' | 'json';
-    fieldEdited?: string;
-    charCount?: number;
-  };
-}
-```
-
----
-
-## Usage Examples
-
-### Example 1: Basic Edit and Export
-
-```typescript
-// User generates OKR
-const generated = await generateOKR(sessionId);
-
-// User edits the objective
-await editOKR(generated.id, {
-  field: 'objective',
-  newValue: 'Improve code quality and reduce technical debt in Q3',
-});
-
-// User exports to clipboard
-const result = await exportToClipboard({
-  okrDocumentId: generated.id,
-  format: 'markdown',
-});
-
-console.log(`Copied ${result.charCount} characters to clipboard`);
-```
-
-### Example 2: Multiple Export Formats
-
-```typescript
-const okrId = 'okr_xyz789';
-
-// Export for Slack
-const plain = await exportToClipboard({ okrDocumentId: okrId, format: 'plain' });
-
-// Export for Confluence
-const markdown = await exportToClipboard({ okrDocumentId: okrId, format: 'markdown' });
-
-// Export for internal API
-const json = await exportToClipboard({
-  okrDocumentId: okrId,
-  format: 'json',
-  includeMetadata: true,
-});
-```
-
----
-
-## Operations Summary
-
-| Operation              | Input                         | Output                  | Description                                |
-| ---------------------- | ----------------------------- | ----------------------- | ------------------------------------------ |
-| `GenerateOKR`          | `GenerateOKRRequest`          | `GenerateOKRResponse`   | Initial OKR creation from clarified intent |
-| `EditOKR`              | `EditOKRRequest`              | `EditOKRResponse`       | Record manual edit to OKR document         |
-| `ExportToClipboard`    | `ClipboardExportRequest`      | `ClipboardExportResult` | Copy OKR in specified format               |
-| `PersistClarification` | `PersistClarificationRequest` | void                    | Save session state                         |
-
----
-
-## Validation Expectations
-
-All payloads must pass Zod validation before processing:
-
-```typescript
-import {
-  ClipboardExportRequestSchema,
-  ManualEditSchema,
-} from '@clarityokr/contracts';
-
-// Validate before processing
-const result = ClipboardExportRequestSchema.safeParse(request);
-if (!result.success) {
-  throw new ValidationError(result.error);
-}
-```
-
-All timestamps are ISO-8601 formatted strings. Confidence values are normalized between 0 and 1.
-
----
-
-## Version History
-
-| Version | Date       | Changes                                      |
-| ------- | ---------- | -------------------------------------------- |
-| 1.0     | 2026-03-20 | Initial clarification flow                   |
-| 1.1     | 2026-03-27 | US3: Edit Mode, Regenerate, Clipboard Export |
+`UserActionLogEntry` (`actionType`: `generate` | `regenerate` | `edit` | `copy`) records user actions in the local SQLite database through `SqliteActionLogWriter`. Nothing is sent off the machine.

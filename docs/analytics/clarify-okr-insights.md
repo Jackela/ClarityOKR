@@ -1,5 +1,7 @@
 # ClarityOKR Analytics Dashboard
 
+> **Proposal, not implemented.** ClarityOKR does not collect or upload usage analytics. None of the events, dashboards or pipelines below exist. `TelemetryService` (`app/renderer/src/app/services/telemetry.service.ts`) only keeps in-memory counters and latency percentiles for LLM calls inside the running app.
+
 ## Overview
 
 This document defines the analytics metrics, data schema, and dashboard specifications for understanding user behavior and application performance in ClarityOKR.

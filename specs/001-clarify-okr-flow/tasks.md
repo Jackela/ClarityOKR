@@ -3,6 +3,8 @@
 description: "Task list template for feature implementation"
 ---
 
+> **历史文档。** 这是功能开发时的规格材料，文中的文件路径、命令和任务状态反映的是当时的仓库，很多已被移动、改名或删除，不会再更新。现状请看 [docs/architecture.md](../../docs/architecture.md) 和 [README](../../README.md)。
+
 # Tasks: Clarify-to-OKR Desktop Flow
 
 **Input**: Design documents from `/specs/001-clarify-okr-flow/`
