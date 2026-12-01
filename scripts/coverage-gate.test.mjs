@@ -163,6 +163,6 @@ test('#151 splitContracts moves only the contracts sources out of a layer report
 
 test('#151 contractsSources lists the contracts TypeScript sources', () => {
   const files = contractsSources();
-  assert.ok(files.some((file) => file.endsWith('/retry.utils.ts')));
+  assert.ok(files.some((file) => file.endsWith('/closed-loop-ipc/validators.ts')));
   assert.ok(files.every((file) => file.endsWith('.ts') && !file.endsWith('.d.ts')));
 });
