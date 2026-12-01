@@ -371,7 +371,7 @@ export class DraftRestoreBarComponent implements OnInit {
     const rows = this.rows();
     this.busy.set('restore');
     this.failure.set('none');
-    let ok = false;
+    let ok: boolean;
     let cancelled = false;
     try {
       const applied = await host.apply(rows.map((r) => r.row as DraftRow));

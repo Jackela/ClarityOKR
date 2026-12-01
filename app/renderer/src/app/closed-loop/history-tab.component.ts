@@ -457,7 +457,7 @@ export class HistoryTabComponent {
   onItemKeydown(event: KeyboardEvent, index: number, item: OkrListItem): void {
     if (event.key !== 'Tab') this.importer.clearFresh();
     const last = this.visible().length - 1;
-    let next: number | null = null;
+    let next: number;
     switch (event.key) {
       case 'ArrowDown':
         next = Math.min(last, index + 1);

@@ -28,7 +28,6 @@ import { ClarificationWizardComponent } from './clarification/components/clarifi
 import { ClarificationOrchestratorService } from './clarification/services/clarification-orchestrator.service';
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports
 import { ClarificationStateMachine } from './clarification/services/clarification-state-machine.service';
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports
 
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports
 import { OkrStickyService } from './okr-sticky/services/okr-sticky.service';

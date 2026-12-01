@@ -63,7 +63,6 @@ export async function startXvfb(): Promise<string | null> {
         reject(new Error('Xvfb start timeout'));
       }, 5000);
 
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       xvfbProcess!.on('error', (err: Error) => {
         clearTimeout(timeout);
         reject(err);

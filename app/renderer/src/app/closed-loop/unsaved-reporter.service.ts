@@ -70,7 +70,7 @@ export class UnsavedReporter {
     }
     if (Object.keys(report).length === 0) return;
     this.inFlight = true;
-    let result: IpcResult<unknown> | null = null;
+    let result: IpcResult<unknown> | null;
     try {
       result = await this.api.reportUnsaved(report);
     } catch {
