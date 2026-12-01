@@ -92,20 +92,10 @@ export default defineConfig({
     },
   },
 
-  // 项目配置 - E2E测试已启用
-  // 修复: 通过自定义polyfills配置确保zone.js在Electron环境中正确加载
-  //
-  // 修复内容:
-  // 1. 创建 src/polyfills.ts 文件，显式导入和验证zone.js
-  // 2. 更新 angular.json 使用新的polyfills配置
-  // 3. 在 main.ts 中显式导入polyfills以确保加载顺序
-  //
-  // 修复日期: 2025-03-23
   projects: [
     {
       name: 'ci-e2e',
       testMatch: ['**/*.spec.ts'],
-      testIgnore: ['**/review/**'],
       use: {
         ...devices['Desktop Chrome'],
       },
