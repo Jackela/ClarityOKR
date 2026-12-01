@@ -459,6 +459,6 @@ Use pnpm workspaces in a monorepo structure.
 | -------- | ------- |
 | [README.md](../README.md) | Project overview and quick start |
 | [quickstart.md](../quickstart.md) | Development setup guide |
-| [ci-simulation.md](./ci-simulation.md) | Local CI testing |
+| [ci.md](./ci.md) | CI and local checks |
 | [troubleshooting.md](./troubleshooting.md) | Common issues and solutions |
 

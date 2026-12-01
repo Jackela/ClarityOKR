@@ -329,7 +329,7 @@ npm install -g node-gyp@12
 $env:npm_config_node_gyp = "$(npm root -g)\node-gyp\bin\node-gyp.js"
 ```
 
-See [docs/ci-cd-architecture.md](docs/ci-cd-architecture.md).
+See [docs/ci.md](docs/ci.md).
 
 ### Issue: Sticky window does not stay on top
 
@@ -410,7 +410,7 @@ rm -rf app/renderer/.angular
 
 - **[README.md](README.md)** - Project overview and architecture
 - **[docs/architecture.md](docs/architecture.md)** - Detailed architecture documentation
-- **[docs/ci-simulation.md](docs/ci-simulation.md)** - Local CI testing
+- **[docs/ci.md](docs/ci.md)** - CI and local checks
 - **[docs/troubleshooting.md](docs/troubleshooting.md)** - Extended troubleshooting guide
 
 ### Join the Community
