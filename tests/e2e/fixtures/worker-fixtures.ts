@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-empty-object-type, no-empty-pattern */
+/* eslint-disable no-empty-pattern */
 import { join } from 'node:path';
 import type { TestInfo } from '@playwright/test';
 import { test as base, expect } from '@playwright/test';
@@ -130,7 +130,6 @@ async function logDiagnostics(
         state.sessions?.entries?.() || [],
       ) as Array<[string, unknown]>;
 
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const _sessionData = sessions.map((entry: SessionEntry) => {
         const [id, session] = entry;
         return {
@@ -186,12 +185,10 @@ interface TestFixtures {
 
 type FixtureArgs = Record<string, unknown>;
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _workerFixture = <T>(
   fn: (args: FixtureArgs, use: (value: T) => Promise<void>, testInfo: TestInfo) => Promise<void>,
 ) => [fn, { scope: 'worker' as const }] as const;
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _testFixture = <T>(
   fn: (args: FixtureArgs, use: (value: T) => Promise<void>, testInfo: TestInfo) => Promise<void>,
 ) => [fn, { scope: 'test' as const }] as const;
@@ -221,12 +218,9 @@ export const workerTest = base.extend<TestFixtures, WorkerFixtures>({
         url: workerMockServer.getUrl(),
         port: workerMockServer.getPort(),
         setResponses: async (config: MockResponseConfig) => {
-          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
           await workerMockServer!.waitForPendingRequests(3000);
-          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
           workerMockServer!.setResponses(config);
         },
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         getRequestLog: () => workerMockServer!.getRequestLog(),
       });
     },
@@ -283,7 +277,6 @@ export const workerTest = base.extend<TestFixtures, WorkerFixtures>({
       }
 
       try {
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         await use(workerElectronApp!);
       } finally {
         // Teardown runs in the worker that owns these resources, including on a failed test.
@@ -296,7 +289,6 @@ export const workerTest = base.extend<TestFixtures, WorkerFixtures>({
   // Test 级别：每个测试使用相同的 Electron 但清理状态
   mainWindow: [
     async ({ electronApp, testId }, use, testInfo) => {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const _diagnosticInfo = {
         testId,
         testName: testInfo.title,

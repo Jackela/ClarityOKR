@@ -70,6 +70,7 @@ export class EncryptedStorageService {
       Logger.error(`[EncryptedStorage] Failed to store data for key ${key}:`, error);
       throw new Error(
         `Failed to store encrypted data: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        { cause: error },
       );
     }
   }
@@ -103,6 +104,7 @@ export class EncryptedStorageService {
       Logger.error(`[EncryptedStorage] Failed to retrieve data for key ${key}:`, error);
       throw new Error(
         `Failed to retrieve encrypted data: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        { cause: error },
       );
     }
   }
@@ -143,6 +145,7 @@ export class EncryptedStorageService {
       Logger.error('[EncryptedStorage] Failed to clear all data:', error);
       throw new Error(
         `Failed to clear encrypted storage: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        { cause: error },
       );
     }
   }

@@ -170,7 +170,6 @@ async function expectShippedApp(launched: Launched): Promise<void> {
     .toBe(true);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const invoke = (page: Page, channel: string, payload?: unknown): Promise<any> =>
   page.evaluate(
     ([c, p]) =>

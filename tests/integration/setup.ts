@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import nock from 'nock';
 import fetch from 'node-fetch';
 

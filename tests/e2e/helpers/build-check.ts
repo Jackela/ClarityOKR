@@ -31,11 +31,9 @@ export function ensureBuildArtifacts(): void {
     throw new Error('Run build:coverage before instrumented Electron tests');
   }
   if (needsBuild) {
-    // eslint-disable-next-line no-console
     console.log('[build-check] Building project...');
     execSync('pnpm run build', { cwd: ROOT, stdio: 'inherit' });
   } else {
-    // eslint-disable-next-line no-console
     console.log('[build-check] Build artifacts already exist, skipping build');
   }
   buildChecked = true;

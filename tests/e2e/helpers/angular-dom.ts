@@ -140,7 +140,6 @@ export async function angularClick(
   selector: string,
   options: { timeout?: number; force?: boolean } = {},
 ): Promise<void> {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { timeout = 10000, force: _force = false } = options;
 
   // Wait for Angular to be ready
