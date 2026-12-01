@@ -117,7 +117,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            rpm libarchive-tools xvfb xauth fonts-noto-cjk \
+            libarchive-tools xvfb xauth fonts-noto-cjk \
             libatk-bridge2.0-0 libgtk-3-0 libnss3 libxss1 libasound2t64 libxtst6 libdrm2 libgbm1
 
       - name: Build installers (same steps as the Release workflow, unsigned)
