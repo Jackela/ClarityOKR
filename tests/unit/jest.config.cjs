@@ -48,7 +48,6 @@ module.exports = {
     '^@angular/core$': '<rootDir>/tests/unit/__mocks__/angular-core.ts',
     '^rxjs$': '<rootDir>/tests/unit/__mocks__/rxjs.ts',
     '^electron$': '<rootDir>/tests/unit/__mocks__/electron.ts',
-    '^.*secure-storage.service\\.js$': '<rootDir>/tests/unit/__mocks__/secure-storage.service.ts',
   },
   ...require('../../scripts/coverage-config.cjs')('tests/unit/coverage', 'unit'),
 };
