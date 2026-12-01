@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- 发布版的界面现在真正按「生产」配置构建：此前 `angular.json` 没有为生产构建替换环境文件，安装包里的界面一直用的是开发配置（`production: false`、日志级别 DEBUG）。现在 `ng build`（含 CI、Release 与安装包）默认使用 `environment.prod.ts`（`production: true`、日志级别 ERROR），`ng serve` 本地开发仍用 `environment.ts`。用户可见的变化：开发者工具控制台不再输出调试 / 信息级日志；澄清向导若遇到不合法的状态跳转，会记录错误并停留在当前步骤，而不是抛出异常。界面外观不变。构建后会检查界面包确实带着生产配置（`scripts/check-renderer-env.mjs`，CI 的 `build:ci` 与 `test:release-config` 都会执行）。
+
 ### Internal
 
 - 仅 E2E（[#200](https://github.com/Jackela/ClarityOKR/issues/200)）：新增 `tests/e2e/specs/closed-loop/shell-recall-no-tray.spec.ts`，在真实 Electron 主进程上覆盖原本只在真机清单里的两项：`activate`（macOS 点 Dock 图标时 Electron 发出的事件）把隐藏的便签叫回；N15（无托盘 + 最后一个可见窗口）——经 `__clarityokrE2E.dropTray()` 去掉托盘、隐藏主窗口后，便签「隐藏」按钮的 aria-label / 提示改为「退出 ClarityOKR（没有托盘图标，隐藏后无法唤回）」，没有未保存内容时直接退出，有未保存复盘时先弹退出确认（「继续编辑」不退出、「放弃并退出」退出）。不截图，产品代码未改。
