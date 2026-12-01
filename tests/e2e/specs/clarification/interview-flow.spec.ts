@@ -10,7 +10,8 @@ test.beforeEach(async () => {
 test('completes interview and enables OKR generation', async ({ mainWindow, mockServer }) => {
   // Wait for app to fully load
   await mainWindow.waitForLoadState('domcontentloaded');
-  await mainWindow.waitForTimeout(1000); // Give Angular time to bootstrap
+  // Angular has bootstrapped once the intent form is on screen
+  await expect(mainWindow.getByTestId('intent-input')).toBeVisible({ timeout: 30_000 });
 
   // Configure mock
   const mockConfig: MockResponseConfig = {
@@ -102,8 +103,11 @@ test('completes interview and enables OKR generation', async ({ mainWindow, mock
   });
   console.log('[test] Clicked start-clarification via JS');
 
-  // Wait for the request to be sent
-  await mainWindow.waitForTimeout(1000);
+  // Wait for the request to reach the mock server (fails with the debug output below if it never does)
+  await expect
+    .poll(() => mockServer.getRequestLog().length, { timeout: 10_000 })
+    .toBeGreaterThan(0)
+    .catch(() => undefined);
 
   // Check what was sent to mock server
   const requestLog = mockServer.getRequestLog();
