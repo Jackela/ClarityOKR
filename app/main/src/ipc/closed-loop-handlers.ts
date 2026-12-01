@@ -134,13 +134,15 @@ export function getClosedLoopInvokeHandler(
   return closedLoopInvokeHandlers.get(channel);
 }
 
-export function registerClosedLoopHandlers(
-  ipcMain: Pick<IpcMain, 'handle'>,
-  deps: ClosedLoopHandlerDeps,
-): void {
-  const { store, exportService, clipboard } = deps;
+/** Registers one validated closed-loop channel (see the contract above). */
+type RegisterChannel = <Req, Res>(
+  channel: string,
+  parse: (payload: unknown) => Parsed<Req>,
+  run: (request: Req) => IpcResult<Res> | Promise<IpcResult<Res>>,
+) => void;
 
-  function register<Req, Res>(
+function channelRegistrar(ipcMain: Pick<IpcMain, 'handle'>): RegisterChannel {
+  return function register<Req, Res>(
     channel: string,
     parse: (payload: unknown) => Parsed<Req>,
     run: (request: Req) => IpcResult<Res> | Promise<IpcResult<Res>>,
@@ -165,8 +167,15 @@ export function registerClosedLoopHandlers(
     };
     closedLoopInvokeHandlers.set(channel, listener);
     ipcMain.handle(channel, listener);
-  }
+  };
+}
 
+/** The OKR list, §3.7 regeneration (when wired), open, pin and period. */
+function registerOkrChannels(
+  register: RegisterChannel,
+  store: OkrStore,
+  regenerate: ClosedLoopHandlerDeps['regenerate'],
+): void {
   // The list ignores whatever the renderer sends.
   register<void, OkrListReply>(
     IPC_CHANNELS.OKR_LIST,
@@ -174,7 +183,6 @@ export function registerClosedLoopHandlers(
     () => ipcOk({ items: store.listObjectiveSummaries() }),
   );
 
-  const regenerate = deps.regenerate;
   if (regenerate) {
     register(IPC_CHANNELS.OKR_REGENERATE_KRS, parseRegenerateKrsRequest, (request) =>
       regenerate(request),
@@ -206,7 +214,10 @@ export function registerClosedLoopHandlers(
       return ipcOk({ okrId, period, updatedAt: updated ? updated.updatedAt : '' });
     },
   );
+}
 
+/** Key-result progress: set, revert, history and replace. */
+function registerProgressChannels(register: RegisterChannel, store: OkrStore): void {
   register(
     IPC_CHANNELS.KR_SET_PROGRESS,
     parseSetProgressRequest,
@@ -263,7 +274,10 @@ export function registerClosedLoopHandlers(
       return ipcOk(progressReply(store, updated, true));
     },
   );
+}
 
+/** The review tab: read and save. */
+function registerReviewChannels(register: RegisterChannel, store: OkrStore): void {
   register(IPC_CHANNELS.REVIEW_GET, parseOkrIdRequest, ({ okrId }): IpcResult<ReviewReply> => {
     if (!store.getObjective(okrId)) {
       return notFound(NOT_FOUND_OKR);
@@ -282,7 +296,14 @@ export function registerClosedLoopHandlers(
       return ipcOk({ review });
     },
   );
+}
 
+/** Export to a file, the backup, and 「复制为 Markdown」. */
+function registerExportChannels(
+  register: RegisterChannel,
+  exportService: ExportService,
+  clipboard: ClosedLoopHandlerDeps['clipboard'],
+): void {
   register(IPC_CHANNELS.EXPORT_SAVE, parseExportRequest, async ({ okrId, format }) => {
     const outcome = await exportService.export(okrId, format);
     return outcome ? ipcOk(outcome) : notFound(NOT_FOUND_OKR);
@@ -303,37 +324,56 @@ export function registerClosedLoopHandlers(
     clipboard.writeText(markdown);
     return ipcOk({ copied: true });
   });
+}
 
-  const importService = deps.importService;
-  if (importService) {
-    const expired = (): IpcFailure =>
-      ipcFail('NOT_FOUND', 'The import token is unknown or expired');
-    register<void, ImportReply>(
-      IPC_CHANNELS.IMPORT_PICK,
-      () => ({ ok: true, value: undefined }),
-      async () => ipcOk(await importService.pick()),
-    );
-    register(
-      IPC_CHANNELS.IMPORT_COMMIT,
-      parseImportCommitRequest,
-      async ({ token, onConflict, choices }) => {
-        const reply = await importService.commit(token, onConflict, choices);
-        return reply ? ipcOk(reply) : expired();
-      },
-    );
-    register(IPC_CHANNELS.IMPORT_RETRY, parseImportTokenRequest, async ({ token }) => {
-      const reply = await importService.retry(token);
+/** #49 import: pick, commit, retry and discard. */
+function registerImportChannels(register: RegisterChannel, importService: ImportService): void {
+  const expired = (): IpcFailure => ipcFail('NOT_FOUND', 'The import token is unknown or expired');
+  register<void, ImportReply>(
+    IPC_CHANNELS.IMPORT_PICK,
+    () => ({ ok: true, value: undefined }),
+    async () => ipcOk(await importService.pick()),
+  );
+  register(
+    IPC_CHANNELS.IMPORT_COMMIT,
+    parseImportCommitRequest,
+    async ({ token, onConflict, choices }) => {
+      const reply = await importService.commit(token, onConflict, choices);
       return reply ? ipcOk(reply) : expired();
-    });
-    register(IPC_CHANNELS.IMPORT_DISCARD, parseImportTokenRequest, ({ token }) =>
-      ipcOk({ discarded: importService.discard(token) }),
-    );
-  }
+    },
+  );
+  register(IPC_CHANNELS.IMPORT_RETRY, parseImportTokenRequest, async ({ token }) => {
+    const reply = await importService.retry(token);
+    return reply ? ipcOk(reply) : expired();
+  });
+  register(IPC_CHANNELS.IMPORT_DISCARD, parseImportTokenRequest, ({ token }) =>
+    ipcOk({ discarded: importService.discard(token) }),
+  );
+}
 
+/** Reveal the file that was just exported. */
+function registerRevealChannel(register: RegisterChannel, exportService: ExportService): void {
   register(IPC_CHANNELS.EXPORT_REVEAL, parseRevealRequest, ({ path }) => {
     if (!exportService.reveal(path)) {
       return ipcFail('PATH_NOT_ALLOWED', 'Only the file that was just exported can be revealed');
     }
     return ipcOk({ revealed: true as const });
   });
+}
+
+export function registerClosedLoopHandlers(
+  ipcMain: Pick<IpcMain, 'handle'>,
+  deps: ClosedLoopHandlerDeps,
+): void {
+  const { store, exportService, clipboard } = deps;
+  const register = channelRegistrar(ipcMain);
+  // Same channels in the same order as before the split.
+  registerOkrChannels(register, store, deps.regenerate);
+  registerProgressChannels(register, store);
+  registerReviewChannels(register, store);
+  registerExportChannels(register, exportService, clipboard);
+  if (deps.importService) {
+    registerImportChannels(register, deps.importService);
+  }
+  registerRevealChannel(register, exportService);
 }
