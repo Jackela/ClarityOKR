@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- Jest 29 uses synchronous CommonJS transformers. */
+/* eslint-disable @typescript-eslint/no-require-imports -- Jest uses synchronous CommonJS transformers. */
 const instrument = require('istanbul-lib-instrument');
 const { createRequire } = require('node:module');
 const ts = require('typescript');

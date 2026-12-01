@@ -53,7 +53,6 @@
     "test:e2e": "pnpm run build && pnpm run native:electron && pnpm --filter @clarityokr/tests-e2e run test:ci",
     "test:e2e:ci": "pnpm --filter @clarityokr/tests-e2e run test:ci",
     "test:e2e:prepush": "pnpm --filter @clarityokr/tests-e2e run test:prepush",
-    "test:performance": "pnpm --filter @clarityokr/tests-performance run test",
     "lint:fix": "pnpm exec eslint . --fix --cache --cache-location .eslintcache",
     "format": "prettier --check .",
     "format:write": "prettier --write .",
