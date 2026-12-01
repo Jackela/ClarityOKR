@@ -55,6 +55,28 @@ import {
 import { watchDraftRows } from './closed-loop/draft-reporter';
 import { EditModeStore } from './okr-sticky/state/edit-mode.store';
 
+/** #110: the note rows of a draft that belong to the OKR this window shows. */
+function noteRowsOfShownOkr(rows: readonly DraftRow[], vm: { id: string } | null | undefined) {
+  const krs = rows.flatMap((r) =>
+    r.kind === 'textEdit' && vm && r.okrId === vm.id
+      ? [{ krId: r.krId, statement: r.draft.statement, successMetric: r.draft.successMetric }]
+      : [],
+  );
+  const objective = rows.find(
+    (r): r is Extract<DraftRow, { kind: 'objective' }> =>
+      r.kind === 'objective' && !!vm && r.okrId === vm.id,
+  );
+  const added = rows.flatMap((r) => (r.kind === 'addedKr' && vm && r.okrId === vm.id ? r.krs : []));
+  return { krs, objective, added };
+}
+
+/** Focuses the element once the restored rows are rendered. */
+function focusSoon(selector: string): void {
+  setTimeout(() => {
+    document.querySelector<HTMLElement>(selector)?.focus({ focusVisible: true } as FocusOptions);
+  }, 50);
+}
+
 @Component({
   selector: 'clarityokr-root',
   standalone: true,
@@ -297,30 +319,10 @@ export class AppComponent implements OnDestroy {
         r.kind === 'textEdit' || r.kind === 'objective' || r.kind === 'addedKr',
     );
     if (target && this.stickyViewModel()?.id !== target.okrId) {
-      // The draft's OKR is not the one shown: switch first. Unsaved edits of the shown OKR are
-      // asked about with the existing 「放弃未保存的修改？」 (继续编辑 = nothing changes).
-      if (this.editor.isEditing() && this.editor.isDirty()) {
-        const leave = (await this.mainNote()?.confirmDiscard()) ?? false;
-        if (!leave) return { ok: false, cancelled: true };
-      }
-      if (this.editor.isEditing()) this.editor.cancelEdits();
-      const opened = await this.closedLoopStore.openFromHistory(target.okrId);
-      if (!opened) return { ok: false };
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      const notSwitched = await this.switchToDraftOkr(target.okrId);
+      if (notSwitched) return notSwitched;
     }
-    const vm = this.stickyViewModel();
-    const krs = rows.flatMap((r) =>
-      r.kind === 'textEdit' && vm && r.okrId === vm.id
-        ? [{ krId: r.krId, statement: r.draft.statement, successMetric: r.draft.successMetric }]
-        : [],
-    );
-    const objective = rows.find(
-      (r): r is Extract<DraftRow, { kind: 'objective' }> =>
-        r.kind === 'objective' && !!vm && r.okrId === vm.id,
-    );
-    const added = rows.flatMap((r) =>
-      r.kind === 'addedKr' && vm && r.okrId === vm.id ? r.krs : [],
-    );
+    const { krs, objective, added } = noteRowsOfShownOkr(rows, this.stickyViewModel());
     const noteRows = krs.length + added.length + (objective ? 1 : 0);
     // A note row of an OKR this window does not show cannot be put back here.
     if (target && noteRows === 0) return { ok: false };
@@ -338,61 +340,20 @@ export class AppComponent implements OnDestroy {
     let undoWizardSteps: (() => void) | null = null;
     let wizardFocus = '[id="intent-input"]';
     if (wizard && wizard.kind === 'wizard') {
-      this.newOkrConfirm.set(false);
-      this.intentControl.setValue(wizard.intent);
-      // #116 (S3§12.9): back to the step left, from the saved questions only (no model call).
-      const plan = restorableWizardSteps(wizard);
-      // Steps that cannot be used were cut (and logged) by the main process already.
-      if (plan.sessionId && plan.steps.length > 0) {
-        const stateBeforeRestore = this.state.getStateSnapshot();
-        const sessionBefore = this.currentSessionId;
-        const okrGeneratedBefore = this.okrGenerated();
-        undoWizardSteps = () => {
-          this.state.loadSnapshot(stateBeforeRestore);
-          this.currentSessionId = sessionBefore;
-          this.okrGenerated.set(okrGeneratedBefore);
-        };
-        this.okrGenerated.set(false);
-        this.currentSessionId = plan.sessionId;
-        this.state.restore({
-          intent: plan.intent,
-          sessionId: plan.sessionId,
-          steps: plan.steps,
-          ready: plan.ready,
-        });
-        const last = plan.steps.at(-1);
-        wizardFocus = plan.ready
-          ? '.ready-state [data-testid="clarification-generate"]'
-          : last?.selectedOptionId
-            ? '.option-card--selected'
-            : '[data-testid="clarification-option"]';
-      }
+      ({ undo: undoWizardSteps, focus: wizardFocus } = this.restoreWizardDraft(wizard));
     }
     // Focus on the first kind restored, in bar order (S3§12.3 / §12.7 / §12.9).
-    const focusSelector = wizard
-      ? wizardFocus
-      : `[id="${objective ? 'edit-objective' : `edit-kr-${krs[0]?.krId ?? added[0].id}`}"]`;
-    setTimeout(() => {
-      document
-        .querySelector<HTMLElement>(focusSelector)
-        ?.focus({ focusVisible: true } as FocusOptions);
-    }, 50);
+    focusSoon(
+      wizard
+        ? wizardFocus
+        : `[id="${objective ? 'edit-objective' : `edit-kr-${krs[0]?.krId ?? added[0].id}`}"]`,
+    );
     return {
       ok: true,
       rollback: () => {
         if (wizard) {
           undoWizardSteps?.();
-          // S3-05: the field goes back exactly as it was, validation state included (no hint).
-          c.setValue(intentBefore);
-          if (stateBefore.dirty) c.markAsDirty();
-          else c.markAsPristine();
-          if (stateBefore.touched) c.markAsTouched();
-          else c.markAsUntouched();
-          // the blur of the focused goal field must not mark it touched again
-          (document.activeElement as HTMLElement | null)?.blur?.();
-          setTimeout(() => {
-            if (!stateBefore.touched) c.markAsUntouched();
-          }, 0);
+          this.restoreIntentField(intentBefore, stateBefore);
         }
         if (noteRows > 0) {
           if (!wasEditing) this.editor.cancelEdits();
@@ -400,6 +361,82 @@ export class AppComponent implements OnDestroy {
         }
       },
     };
+  }
+
+  /**
+   * #110: the draft's OKR is not the one shown, so switch first. Unsaved edits of the shown OKR
+   * are asked about with the existing 「放弃未保存的修改？」 (继续编辑 = nothing changes).
+   * Returns the result to answer with when it could not switch, or null once switched.
+   */
+  private async switchToDraftOkr(okrId: string): Promise<DraftApplyResult | null> {
+    if (this.editor.isEditing() && this.editor.isDirty()) {
+      const leave = (await this.mainNote()?.confirmDiscard()) ?? false;
+      if (!leave) return { ok: false, cancelled: true };
+    }
+    if (this.editor.isEditing()) this.editor.cancelEdits();
+    const opened = await this.closedLoopStore.openFromHistory(okrId);
+    if (!opened) return { ok: false };
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return null;
+  }
+
+  /**
+   * #110 / #116 (S3§12.9): the wizard goal back into its field and the wizard back to the step
+   * left, from the saved questions only (no model call). Returns how to undo the steps (null
+   * when no step was restored) and what to focus.
+   */
+  private restoreWizardDraft(wizard: Extract<DraftRow, { kind: 'wizard' }>): {
+    undo: (() => void) | null;
+    focus: string;
+  } {
+    this.newOkrConfirm.set(false);
+    this.intentControl.setValue(wizard.intent);
+    const plan = restorableWizardSteps(wizard);
+    // Steps that cannot be used were cut (and logged) by the main process already.
+    if (!(plan.sessionId && plan.steps.length > 0)) {
+      return { undo: null, focus: '[id="intent-input"]' };
+    }
+    const stateBeforeRestore = this.state.getStateSnapshot();
+    const sessionBefore = this.currentSessionId;
+    const okrGeneratedBefore = this.okrGenerated();
+    const undo = () => {
+      this.state.loadSnapshot(stateBeforeRestore);
+      this.currentSessionId = sessionBefore;
+      this.okrGenerated.set(okrGeneratedBefore);
+    };
+    this.okrGenerated.set(false);
+    this.currentSessionId = plan.sessionId;
+    this.state.restore({
+      intent: plan.intent,
+      sessionId: plan.sessionId,
+      steps: plan.steps,
+      ready: plan.ready,
+    });
+    const last = plan.steps.at(-1);
+    const focus = plan.ready
+      ? '.ready-state [data-testid="clarification-generate"]'
+      : last?.selectedOptionId
+        ? '.option-card--selected'
+        : '[data-testid="clarification-option"]';
+    return { undo, focus };
+  }
+
+  /** S3-05: the goal field goes back exactly as it was, validation state included (no hint). */
+  private restoreIntentField(
+    intentBefore: string,
+    stateBefore: { touched: boolean; dirty: boolean },
+  ): void {
+    const c = this.intentControl;
+    c.setValue(intentBefore);
+    if (stateBefore.dirty) c.markAsDirty();
+    else c.markAsPristine();
+    if (stateBefore.touched) c.markAsTouched();
+    else c.markAsUntouched();
+    // the blur of the focused goal field must not mark it touched again
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    setTimeout(() => {
+      if (!stateBefore.touched) c.markAsUntouched();
+    }, 0);
   }
 
   /**
