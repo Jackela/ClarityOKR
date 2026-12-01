@@ -275,7 +275,6 @@ describe('#50 full backup', () => {
     const elapsed = performance.now() - started;
     expect(reply).toMatchObject({ ok: true, data: { outcome: 'saved', count: 500 } });
     const size = statSync(savePath!).size;
-    // eslint-disable-next-line no-console
     console.log(
       `[N38] 500-OKR backup: ${size} bytes (${(size / (1024 * 1024)).toFixed(4)} MB) in ${Math.round(elapsed)} ms`,
     );

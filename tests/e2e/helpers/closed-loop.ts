@@ -179,7 +179,6 @@ export async function openSticky(
 }
 
 // The reply shape differs per channel; the specs assert on it.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const invoke = (page: Page, channel: string, payload?: unknown): Promise<any> =>
   page.evaluate(
     ([c, p]) =>

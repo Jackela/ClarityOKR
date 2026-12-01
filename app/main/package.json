@@ -8,7 +8,7 @@
     "build": "tsc -p tsconfig.build.json && esbuild src/bootstrap/preload.ts --bundle --platform=browser --format=cjs --external:electron --outfile=dist/bootstrap/preload.cjs",
     "clean": "rimraf dist tsconfig.build.tsbuildinfo",
     "dev": "electron --inspect=5858 .",
-    "lint": "eslint src --ext .ts"
+    "lint": "eslint src"
   },
   "dependencies": {
     "@clarityokr/contracts": "workspace:^",

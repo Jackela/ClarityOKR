@@ -117,7 +117,6 @@ test.describe('Sticky Window Always-on-Top Behavior', () => {
     } catch (err) {
       await debugWindows(electronApp);
       const requestLog = mockServer.getRequestLog();
-      // eslint-disable-next-line no-console
       console.error('[e2e] mock server request log:', JSON.stringify(requestLog, null, 2));
       throw err;
     }
