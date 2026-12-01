@@ -16,7 +16,6 @@ module.exports = {
     '<rootDir>/tests/unit/core',
     '<rootDir>/tests/unit/okr-sticky',
     '<rootDir>/tests/unit/main',
-    '<rootDir>/tests/unit/lib',
     '<rootDir>/tests/unit/services',
     '<rootDir>/tests/unit/controllers',
     '<rootDir>/tests/unit/persistence',

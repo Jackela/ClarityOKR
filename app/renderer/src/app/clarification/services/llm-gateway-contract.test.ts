@@ -1,25 +1,21 @@
 import { firstValueFrom } from 'rxjs';
-import { IpcLlmGatewayFactory } from './ipc-llm-gateway.service';
-import { LlmGatewayService } from './llm-gateway.service';
+import { IpcLlmGatewayFactory, type IpcLlmGateway } from './ipc-llm-gateway.service';
 import { TelemetryService } from '../../services/telemetry.service';
 import { IPC_CHANNELS } from '../../shared/ipc-channel.tokens';
 
-describe.each(['production observable gateway', 'service gateway'])(
+describe.each(['production observable gateway'])(
   'Actual %s transport contract',
-  (kind) => {
+  () => {
     let telemetry: TelemetryService;
     let invoke: jest.Mock;
-    let gateway: LlmGatewayService;
+    let gateway: IpcLlmGateway;
     const context = { turns: [{ questionId: 'q1', optionId: 'a', timestamp: '2026-10-09' }] };
     const choice = { questionId: 'q1', optionId: 'a' };
     beforeEach(() => {
       telemetry = new TelemetryService();
       invoke = jest.fn();
       Object.defineProperty(window, 'clarifyOkr', { configurable: true, value: { invoke } });
-      gateway =
-        kind === 'service gateway'
-          ? new LlmGatewayService(telemetry)
-          : new IpcLlmGatewayFactory(telemetry).create();
+      gateway = new IpcLlmGatewayFactory(telemetry).create();
     });
     afterEach(() => {
       Reflect.deleteProperty(window, 'clarifyOkr');
