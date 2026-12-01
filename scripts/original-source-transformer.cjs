@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- Jest 29 uses synchronous CommonJS transformers. */
+/* eslint-disable @typescript-eslint/no-require-imports -- Jest uses synchronous CommonJS transformers. */
 const { instrumentSource } = require('./original-source-instrument.cjs');
 const helperHash = require('node:crypto')
   .createHash('sha256')
