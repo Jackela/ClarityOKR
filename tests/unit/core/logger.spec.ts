@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals';
 import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 
-import { Logger, LogLevel } from '@clarityokr/main/core/index';
+import { Logger, LogLevel } from '@clarityokr/main/core/logger';
 
 describe('Logger', () => {
   let consoleLogSpy: ReturnType<typeof jest.spyOn>;
