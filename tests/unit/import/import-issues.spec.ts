@@ -323,6 +323,12 @@ describe('#69 import issues', () => {
     expect(reason).toBe(FALLBACK_REASON);
   });
 
+  it('the root location is (根) both ways', () => {
+    expect(formatLocation([])).toBe('(根)');
+    expect(parseLocation('(根)')).toEqual([]);
+    expect(parseLocation('')).toEqual([]);
+  });
+
   it('locations are structured and 1-based', () => {
     const location = parseLocation('okrs[3].keyResults[2].progress');
     expect(location).toEqual(['okrs', 3, 'keyResults', 2, 'progress']);
