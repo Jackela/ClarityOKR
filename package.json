@@ -28,7 +28,7 @@
   "engines": {
     "node": ">=24.0.0"
   },
-  "packageManager": "pnpm@9.0.0",
+  "packageManager": "pnpm@9.15.9",
   "scripts": {
     "setup-hooks": "./scripts/setup-hooks.sh",
     "test:integration": "pnpm run native:node && pnpm --filter @clarityokr/tests-integration run test",
