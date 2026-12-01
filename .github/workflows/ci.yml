@@ -325,13 +325,6 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v7
-        with:
-          files: ./coverage/lcov.info
-          fail_ci_if_error: false
-          token: ${{ secrets.CODECOV_TOKEN }}
-
       - name: Upload Playwright HTML report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -401,58 +394,12 @@ jobs:
       - name: Build
         run: pnpm run build:ci
 
-      - name: Setup code signing (Windows)
-        if: matrix.os == 'windows-latest'
-        shell: powershell
-        run: |
-          Write-Host "Checking Windows certificate configuration..."
-          if ([string]::IsNullOrEmpty($env:WINDOWS_CERTIFICATE)) {
-            Write-Host "No Windows certificate configured - builds will be unsigned"
-            exit 0
-          }
-          Write-Host "Setting up Windows code signing..."
-          try {
-            $certBytes = [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE)
-            [IO.File]::WriteAllBytes("certificate.p12", $certBytes)
-            Write-Host "Windows certificate configured"
-          } catch {
-            Write-Host "Failed to configure Windows certificate: $($_.Exception.Message) - continuing without signing"
-            exit 0
-          }
-        env:
-          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
-          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
-
-      - name: Setup code signing (macOS)
-        if: matrix.os == 'macos-latest'
-        run: |
-          if [ -z "$MACOS_CERTIFICATE" ]; then
-            echo "⚠️ No macOS certificate configured - builds will be unsigned"
-            exit 0
-          fi
-          echo "🔐 Setting up macOS code signing..."
-          set -e
-          echo "$MACOS_CERTIFICATE" | base64 --decode > certificate.p12
-          security create-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
-          security default-keychain -s build.keychain
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
-          security import certificate.p12 -k build.keychain -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign || true
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" build.keychain || true
-          echo "✅ macOS certificate configured"
-        env:
-          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
-          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-
       # #78: a failed build fails the job; unsigned builds are fine (no certificates in CI).
       - name: Install Linux packaging tools
         if: matrix.os == 'ubuntu-24.04'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libarchive-tools rpm
+          sudo apt-get install -y --no-install-recommends libarchive-tools
 
       - name: Build Electron app
         # bash on every OS: Windows PowerShell turns native stderr (e.g. 「npm notice」) into a failure.
