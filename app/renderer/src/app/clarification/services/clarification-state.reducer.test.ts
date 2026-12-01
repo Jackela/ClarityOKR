@@ -52,4 +52,22 @@ describe('reduceClarificationState', () => {
       reduceClarificationState(state, { type: 'SET_INTENT', payload: { intent: 'new' } }, logger),
     ).toEqual({ ...state, intent: 'new' });
   });
+
+  it('RESTORE with no steps and not ready goes back to prompting with no current prompt', () => {
+    const restored = reduceClarificationState(
+      state,
+      { type: 'RESTORE', payload: { intent: 'again', sessionId: 's2', steps: [], ready: false } },
+      logger,
+    );
+    expect(restored).toEqual({
+      ...INITIAL_STATE,
+      intent: 'again',
+      sessionId: 's2',
+      history: [],
+      selections: {},
+      isReadyToGenerate: false,
+      currentPrompt: null,
+      workflowState: 'prompting',
+    });
+  });
 });
