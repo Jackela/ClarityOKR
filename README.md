@@ -6,9 +6,9 @@
 
 <!-- user-facing:intro:start -->
 
-ClarityOKR is a desktop assistant that turns a vague goal into a concrete OKR. Type what you want to achieve, answer a few multiple-choice questions, and it drafts an Objective with measurable Key Results. The OKR then lives in a small always-on-top sticky note, where you record progress, write your quarterly review, and look back at earlier OKRs.
+ClarityOKR is a desktop assistant that turns a vague goal into a concrete OKR. Type what you want to achieve, answer a few multiple-choice questions, and the app drafts an Objective with measurable Key Results. The OKR then lives in a compact, always-on-top sticky note, where you record progress, write your quarterly review, and look back at earlier OKRs.
 
-Everything is stored locally on your computer. The only network traffic is the requests to the AI service you configure.
+All data is stored locally on your computer. The only network traffic is requests to the AI service you configure.
 
 <!-- user-facing:intro:end -->
 
@@ -24,7 +24,7 @@ Everything is stored locally on your computer. The only network traffic is the r
 
 <!-- user-facing:download:start -->
 
-Get the installer for your system from the [latest release](https://github.com/Jackela/ClarityOKR/releases/latest):
+Download the installer for your system from the [latest release](https://github.com/Jackela/ClarityOKR/releases/latest):
 
 | System               | File                                                                                   |
 | -------------------- | -------------------------------------------------------------------------------------- |
@@ -38,7 +38,7 @@ The installers are not code-signed yet:
 - **macOS:** the first time you open the app, right-click it in Applications and choose **Open**.
 - **Windows:** if SmartScreen warns you, click **More info → Run anyway**.
 
-Each release includes `SHA256SUMS.txt` so you can check that your download is intact. See [docs/release.md](docs/release.md#校验下载sha-256) for the commands.
+Each release includes `SHA256SUMS.txt` so you can verify that the download is intact. See [docs/release.md](docs/release.md#校验下载sha-256) for the commands.
 
 <!-- user-facing:download:end -->
 
@@ -46,7 +46,7 @@ Each release includes `SHA256SUMS.txt` so you can check that your download is in
 
 <!-- user-facing:llm-setup:start -->
 
-ClarityOKR uses an OpenAI-compatible service to ask its questions and draft OKRs. The app currently reads the connection settings from **environment variables**. There is no settings screen yet, so set these variables before you start the app:
+ClarityOKR uses an OpenAI-compatible service to ask questions and draft OKRs. The app reads the connection settings from **environment variables** only; there is no settings screen yet. Set these variables before you start the app:
 
 | Variable         | Required | Default                                                                |
 | ---------------- | -------- | ---------------------------------------------------------------------- |
@@ -78,7 +78,7 @@ setx LLM_API_KEY "sk-..."
 
 ### Clarify your goal
 
-Type a goal in your own words, such as "提高团队交付效率". ClarityOKR asks a few questions, each with mutually exclusive answers to pick from, until it has enough context to draft an Objective and its Key Results. If the app is closed by a Windows logout or shutdown part-way through, your answers are saved as a draft and offered back (「恢复」) the next time.
+Type a goal in your own words, such as "提高团队交付效率". ClarityOKR asks a few questions, each with a set of mutually exclusive answers, until it has enough context to draft an Objective and its Key Results. If a Windows logout or shutdown closes the app part-way through, your answers are saved as a draft and offered back (「恢复」) the next time.
 
 ### The sticky note
 
@@ -86,9 +86,9 @@ Once the OKR is created, it opens in a compact sticky note with three tabs:
 
 - **便签 (Note):** the objective, quarter, overall progress and key results.
   - Click a KR's value to enter its progress (0–100) and status (未开始 / 进行中 / 已完成 / 有风险).
-  - 「撤回」 or 「修改这次」 fixes the last entry.
+  - 「撤回」 or 「修改这次」 corrects the last entry.
   - Every change is kept in the KR's progress history, which you can view as a trend.
-- **复盘 (Review):** write what went well, what fell short and your next steps (up to 2000 characters each).
+- **复盘 (Review):** write what went well, what fell short, and your next steps (up to 2000 characters each).
   - The first save freezes a snapshot of the KRs.
   - Ctrl/⌘+S saves.
 - **历史 (History):** every OKR, newest first, with search. Open one, pin it as the sticky note, or start 「新建 OKR」.
@@ -96,20 +96,20 @@ Once the OKR is created, it opens in a compact sticky note with three tabs:
 ### Edit, regenerate, import and export
 
 - **编辑文字:** edit the objective, KR text and metrics, with undo/redo (Ctrl/⌘+Z, Ctrl/⌘+Shift+Z). 「＋ 添加」 adds a KR (up to 10).
-- **重新生成 ▾:** regenerate all KRs or only the ones you select.
+- **重新生成 ▾:** regenerate all KRs, or only the ones you select.
   - Matching KRs keep their progress.
   - New ones are tagged 「新增」.
-  - Removed ones move to 「已移除」 with their history kept.
+  - Removed ones move to 「已移除」, with their history kept.
 - **导出 ▾:** save as Markdown or JSON, or copy as Markdown.
-- **导入… / 全部备份…:** import a single OKR, back up everything, and restore from a backup. Conflicts with existing OKRs are shown before anything changes.
+- **导入… / 全部备份…:** import a single OKR, back up everything, or restore from a backup. Conflicts with existing OKRs are shown before anything is changed.
 
 ### Window behaviour
 
 - The app keeps running in the system tray. Launching it again, or pressing Ctrl/⌘+Shift+K (「显示便签」), brings the note back.
-- Closing a window or pressing 「隐藏」 only hides it. Quitting (from the menu, the tray or ⌘Q) asks first if you have unsaved edits.
+- Closing a window or pressing 「隐藏」 only hides it. Quitting (from the menu, the tray, or ⌘Q) asks for confirmation if you have unsaved edits.
 - The 「⋯」 menu toggles always-on-top.
 - The main window has a light / dark / automatic theme switch.
-- In-app reminders appear in the main window when a KR hasn't been updated for a long time, or when a quarter is due for its review. 「去复盘」 opens the review tab directly.
+- In-app reminders appear in the main window when a KR has not been updated for a long time, or when a quarterly review is due. 「去复盘」 opens the review tab directly.
 
 <!-- user-facing:features:end -->
 
@@ -117,7 +117,7 @@ Once the OKR is created, it opens in a compact sticky note with three tabs:
 
 <!-- user-facing:data:start -->
 
-All data is in a local SQLite database, `clarityokr.db`, in your user data folder:
+All data is stored in a local SQLite database, `clarityokr.db`, in your user data folder:
 
 | System  | Folder                                      |
 | ------- | ------------------------------------------- |
@@ -127,7 +127,7 @@ All data is in a local SQLite database, `clarityokr.db`, in your user data folde
 
 - If the database cannot be opened, the app falls back to a temporary or in-memory store and tells you so.
 - A database from before v0.2.0, or a damaged one, is moved to `backups/` in the same folder and is not deleted.
-- Use 「⋯」 → 「全部备份…」 to make a backup you can import again later.
+- Use 「⋯」 → 「全部备份…」 to make a backup that you can import again later.
 
 <!-- user-facing:data:end -->
 
@@ -135,8 +135,8 @@ All data is in a local SQLite database, `clarityokr.db`, in your user data folde
 
 <!-- user-facing:limitations:start -->
 
-- **AI settings:** they come from environment variables only (see above). A settings screen is not available yet.
-- **Untested on real machines:** the tray icon and menu, the macOS Dock and ⌘Q, and Windows logout/shutdown are covered by automated tests but have not been tried by hand.
+- **AI settings:** these come from environment variables only (see above). A settings screen is not available yet.
+- **Not yet tested by hand:** the tray icon and menu, the macOS Dock and ⌘Q, and Windows logout/shutdown are covered by automated tests but have not been tried on a real machine.
 - **Windows logout or shutdown:** unsaved text is saved as a draft and offered back next time; there is no prompt.
 - **No tray icon (Windows / Linux):** if the tray icon cannot be created, closing or hiding the last visible window quits the app. The button's tooltip says so.
 - **Unsigned installers:** see [Download](#download).
