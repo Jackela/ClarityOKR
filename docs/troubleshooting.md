@@ -8,7 +8,7 @@
 
 ## 数据与日志在哪里
 
-应用把数据放在 Electron 的 userData 目录。安装版的目录名是 `ClarityOKR`；`pnpm dev` 启动的开发版使用 `@clarityokr/main`。
+应用将数据存放在 Electron 的 userData 目录。安装版的目录名是 `ClarityOKR`；用 `pnpm dev` 启动的开发版，目录名是 `@clarityokr/main`。
 
 | 内容                   | Linux                        | macOS                                       | Windows                      |
 | ---------------------- | ---------------------------- | ------------------------------------------- | ---------------------------- |
@@ -17,40 +17,40 @@
 | 未保存的向导草稿       | 同上 `drafts/`               | 同上 `drafts/`                              | 同上 `drafts\`               |
 | 主进程日志 `main.log`  | `~/.config/ClarityOKR/logs/` | `~/Library/Logs/ClarityOKR/`                | `%APPDATA%\ClarityOKR\logs\` |
 
-`main.log` 每行格式为 `<ISO 时间> <级别> <事件> <JSON 字段>`。报告问题时请附上相关的几行日志。
+`main.log` 的每一行格式为 `<ISO 时间> <级别> <事件> <JSON 字段>`。报告问题时，请附上相关的几行日志。
 
 ## 应用相关
 
 ### 启动后提示数据库无法打开，使用了临时存储
 
-应用打开数据库时不会因为数据库问题而退出，失败时依次退回：
+应用打开数据库失败时不会退出，而是按以下顺序回退：
 
-1. 正常路径的 `clarityokr.db`。如果它确实不可用，会先把它移到 `backups/`：
+1. 常规路径下的 `clarityokr.db`。若该文件确实无法使用，会先将其移到 `backups/`：
    - 无版本号的旧版（0.2.0 之前）数据库；
    - `SQLITE_CORRUPT` / `SQLITE_NOTADB`；
    - 完整性检查失败。
-2. 旁边的 `clarityokr-fresh.db`，原文件不动。
-3. 内存数据库：应用能用，但退出后数据不会保留。
+2. 同目录下的 `clarityokr-fresh.db`，原文件不动。
+3. 内存数据库：应用仍可使用，但退出后数据不会保留。
 
-遇到「数据库忙、被锁、I/O 错误、权限不足」时，应用会重试，不会移动文件；来自更新版本应用的数据库也不会被移动。如果退回到了临时存储：
+遇到「数据库忙、被锁、I/O 错误、权限不足」时，应用会重试，不会移动文件；来自更高版本应用的数据库也不会被移动。若已回退到临时存储：
 
-- 关闭所有 ClarityOKR 进程（包括托盘里的）后重新启动；
+- 关闭所有 ClarityOKR 进程（包括托盘中的）后重新启动；
 - 检查数据目录的磁盘空间与权限；
-- 不要手动删除 `backups/` 里的文件，那是被移开的原始数据。
+- 请勿手动删除 `backups/` 中的文件，其中是被移出的原始数据。
 
 ### 看不到窗口，但进程还在
 
-关闭窗口只会隐藏它，应用仍在托盘中运行。可以：
+关闭窗口只会隐藏窗口，应用仍在托盘中运行。可用以下方式重新显示：
 
-- 点托盘图标；
+- 单击托盘图标；
 - 按 Ctrl/⌘+Shift+K（显示便签）；
-- 再次启动应用，单实例会把已有窗口带到前面。
+- 再次启动应用，会将已有窗口带到前面（应用只运行一个实例）。
 
-Windows / Linux 上如果无法创建托盘图标，关闭最后一个可见窗口会直接退出应用。
+在 Windows / Linux 上，若无法创建托盘图标，关闭最后一个可见窗口会直接退出应用。
 
 ### 生成 OKR 时报错 / 一直转圈
 
-LLM 设置从环境变量读取：
+LLM 的设置从环境变量读取：
 
 | 变量             | 默认值                   | 说明                                                                                                             |
 | ---------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
@@ -59,7 +59,7 @@ LLM 设置从环境变量读取：
 | `LLM_MODEL`      | `gpt-4o-mini`            | 模型名                                                                                                           |
 | `LLM_TIMEOUT_MS` | `5000`                   | 单次请求超时                                                                                                     |
 
-连续失败后熔断器会暂时打开，稍等再试即可。检查连通性：
+连续失败后，熔断器会暂时打开，稍后再试即可。可用以下命令检查连通性：
 
 ```bash
 curl -H "Authorization: Bearer $LLM_API_KEY" "$LLM_BASE_URL/v1/models"
@@ -67,7 +67,7 @@ curl -H "Authorization: Bearer $LLM_API_KEY" "$LLM_BASE_URL/v1/models"
 
 ### macOS 提示「无法打开」/ Windows SmartScreen 拦截
 
-安装包目前未签名，处理方法见 [release.md](./release.md#未签名安装包的提示)。
+安装包目前尚未签名，处理方法见 [release.md](./release.md#未签名安装包的提示)。
 
 ## 开发相关
 
@@ -113,9 +113,9 @@ cd tests/e2e && pnpm exec playwright test --config=playwright.ci.config.ts specs
 
 ## 寻求帮助
 
-在 [Issues](https://github.com/Jackela/ClarityOKR/issues) 中搜索或新建问题，并附上：
+请在 [Issues](https://github.com/Jackela/ClarityOKR/issues) 中搜索或新建问题，并附上：
 
-- 应用版本，或者提交 SHA；
+- 应用版本，或提交 SHA；
 - 操作系统；
 - 复现步骤；
 - `main.log` 中的相关行。

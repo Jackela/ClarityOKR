@@ -80,7 +80,7 @@ dry run 旧 tag 时，如果该 tag 里还没有 `scripts/setup-windows-native-b
 
 ## 校验下载（SHA-256）
 
-`SHA256SUMS.txt` 每行是 `<sha256>  <文件名>`。把它和安装包下载到同一目录后：
+`SHA256SUMS.txt` 的每一行格式为 `<sha256>  <文件名>`。将该文件与安装包下载到同一目录后，按系统执行：
 
 ```bash
 # Linux
@@ -95,7 +95,7 @@ shasum -a 256 --check --ignore-missing SHA256SUMS.txt
 (Get-FileHash .\ClarityOKR-0.3.8-win-x64.exe -Algorithm SHA256).Hash.ToLower()
 ```
 
-用 GitHub CLI 下载：
+使用 GitHub CLI 下载：
 
 ```bash
 gh release download v0.3.8 -R Jackela/ClarityOKR -p '*.deb' -p SHA256SUMS.txt
@@ -103,8 +103,8 @@ gh release download v0.3.8 -R Jackela/ClarityOKR -p '*.deb' -p SHA256SUMS.txt
 
 ## 未签名安装包的提示
 
-- **macOS**：第一次打开时在「应用程序」里右键应用 →「打开」，或在「系统设置 → 隐私与安全性」里允许。
-- **Windows**：SmartScreen 可能拦截，点「更多信息 → 仍要运行」。
+- **macOS**：第一次打开时，在「应用程序」中右键应用并选择「打开」；也可在「系统设置 → 隐私与安全性」中允许。
+- **Windows**：若 SmartScreen 拦截，点击「更多信息 → 仍要运行」。
 
 ## 相关检查
 
