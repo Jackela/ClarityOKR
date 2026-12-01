@@ -1,6 +1,5 @@
 import { jest } from '@jest/globals';
 import { OkrAgentService } from '@clarityokr/main/services/okr-agent.service';
-import { setFallbackConfig } from '@clarityokr/main/services/secure-storage.service';
 import { resetConfig } from '@clarityokr/main/config/app-config';
 
 describe('OkrAgentService Unit Tests', () => {
@@ -337,11 +336,9 @@ describe('OkrAgentService Unit Tests', () => {
     });
 
     it('should strip trailing slash from base URL', async () => {
-      // Clear any previous fallback and set new one with trailing slash
-      setFallbackConfig({
-        apiKey: 'key',
-        baseUrl: 'https://api.test.com/',
-      });
+      // A configured base URL with a trailing slash (app-config strips it)
+      resetConfig();
+      process.env.LLM_BASE_URL = 'https://api.test.com/';
 
       const service = new OkrAgentService();
 

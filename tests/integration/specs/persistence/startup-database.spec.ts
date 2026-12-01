@@ -36,8 +36,6 @@ import {
   initializeConnection,
   openDatabaseSafely,
 } from '../../../../app/main/src/startup/open-database.js';
-import { FallbackKeyProvider } from '../../../../app/main/src/services/secure-storage/fallback-key-provider.js';
-import { LlmConfigStore } from '../../../../app/main/src/services/secure-storage/llm-config-store.js';
 import { IPC_CHANNELS } from '@clarityokr/contracts';
 
 /**
@@ -781,21 +779,17 @@ describe('startup: opening the database', () => {
     });
   });
 
-  describe('API key store is unaffected by retiring the database', () => {
-    it('the encrypted config in a temp config dir is unchanged and still readable after a legacy retirement', async () => {
+  describe('files outside userData are unaffected by retiring the database', () => {
+    it('a file in a temp home config dir is unchanged after a legacy retirement', () => {
       const home = mkdtempSync(join(tmpdir(), 'okr-home-'));
       const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
       process.env.HOME = home;
       process.env.USERPROFILE = home;
       try {
-        const provider = new FallbackKeyProvider();
-        const secret = {
-          apiKey: 'synthetic-key-for-test',
-          baseUrl: 'http://127.0.0.1:1',
-          model: 'm',
-        };
-        await new LlmConfigStore(provider).store(secret);
-        const configFile = join(home, '.clarityokr', 'llm-config.enc');
+        const configDir = join(home, '.clarityokr');
+        mkdirSync(configDir, { recursive: true });
+        const configFile = join(configDir, 'llm-config.enc');
+        writeFileSync(configFile, Buffer.from('synthetic-bytes-for-test'));
         const before = readFileSync(configFile);
 
         buildOldVersionDb(dbPath);
@@ -804,8 +798,7 @@ describe('startup: opening the database', () => {
         opened.connectionManager.close();
 
         expect(readFileSync(configFile).equals(before)).toBe(true);
-        expect(await new LlmConfigStore(new FallbackKeyProvider()).retrieve()).toEqual(secret);
-        // the key never lives in, or moves with, the userData directory or the backups
+        // nothing from the home config dir lands in the userData directory or the backups
         expect(readdirSync(userData)).not.toContain('llm-config.enc');
         expect(readdirSync(backupsDir()).some((f) => f.includes('llm-config'))).toBe(false);
       } finally {
