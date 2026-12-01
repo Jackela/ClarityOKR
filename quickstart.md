@@ -1,464 +1,87 @@
-# Quick Start Guide
+# Developer quick start
 
-Get up and running with ClarityOKR in 5 minutes.
+From a fresh clone to a running app and a green local check. For end users, the [README](README.md) covers downloading and setting up the installed app.
 
-## Table of Contents
+## 1. Tools
 
-- [Prerequisites](#prerequisites)
-- [Installation](#installation)
-- [First Run](#first-run)
-- [Development Workflow](#development-workflow)
-- [Common Issues](#common-issues)
-- [Next Steps](#next-steps)
-
-## Prerequisites
-
-Before starting, ensure you have:
-
-| Requirement | Version                 | Check Command    |
-| ----------- | ----------------------- | ---------------- |
-| Node.js     | ≥ 20.19.x LTS           | `node --version` |
-| pnpm        | 9.x                     | `pnpm --version` |
-| Git         | Latest                  | `git --version`  |
-| OS          | macOS / Linux / Windows | -                |
-
-### Install Node.js 20
-
-**Using nvm (recommended):**
+| Tool    | Version                                                | Check            |
+| ------- | ------------------------------------------------------ | ---------------- |
+| Node.js | ≥ 24 (`.nvmrc` pins the exact version)                 | `node --version` |
+| pnpm    | 9.x, via Corepack (`packageManager` in `package.json`) | `pnpm --version` |
+| Git     | any recent                                             | `git --version`  |
 
 ```bash
-nvm install 20
-nvm use 20
+nvm install && nvm use   # or install Node 24 another way
+corepack enable          # provides pnpm 9 for this repo
 ```
 
-**Using Homebrew (macOS):**
+- **Windows:** `pnpm install` compiles better-sqlite3 from source. With Visual Studio 2026, first run `scripts/setup-windows-native-build.ps1` in PowerShell (see [docs/build-troubleshooting.md](docs/build-troubleshooting.md)).
+- **Linux:** Electron needs the usual GTK / NSS libraries. On a machine without a display, use `xvfb-run -a` for anything that starts Electron.
 
-```bash
-brew install node@20
-```
-
-**Download directly:**
-https://nodejs.org/en/download/
-
-### Install pnpm
-
-**Via Corepack (included with Node.js):**
-
-```bash
-# Enable Corepack once
-corepack enable
-
-# Verify installation
-pnpm --version  # Should show 9.x.x
-```
-
-**Alternative: Direct install**
-
-```bash
-npm install -g pnpm@9
-```
-
-## Installation
-
-### 1. Clone the Repository
+## 2. Install and build
 
 ```bash
 git clone https://github.com/Jackela/ClarityOKR.git
 cd ClarityOKR
+pnpm install --frozen-lockfile
+pnpm run build           # contracts → main → renderer
 ```
 
-### 2. Install Dependencies
+## 3. Run the app
 
 ```bash
-# Install all workspace dependencies
-pnpm install
+export LLM_API_KEY=sk-...          # required for generating questions and OKRs
+# optional: LLM_BASE_URL (default https://api.openai.com), LLM_MODEL (default gpt-4o-mini)
+pnpm dev
 ```
 
-This will install dependencies for:
+`pnpm dev` does the following:
 
-- `@clarityokr/contracts` - Shared types and schemas
-- `@clarityokr/main` - Electron main process
-- `@clarityokr/renderer` - Angular UI
-- `@clarityokr/tests-*` - All test packages
+1. Runs `pnpm run build`.
+2. Makes sure better-sqlite3 is compiled for Electron (`native:electron`).
+3. Starts Electron from `app/main` with the Node inspector on port 5858.
 
-### 3. Build the Project
+There is no hot reload. After a change, stop the app and run `pnpm dev` again.
+
+- **Data location:** a development run keeps its data in the Electron user data folder for `@clarityokr/main`. On Linux that is `~/.config/@clarityokr/main/clarityokr.db`, so it is separate from an installed ClarityOKR.
+- **Renderer debugging:** the renderer is built in production mode, with the log level at ERROR. To work on the UI alone with debug logging, run `pnpm --filter @clarityokr/renderer run serve`, which uses the Angular development configuration.
+
+## 4. Where things are
+
+| Path                                           | What                                                                                                                                                                                                                      |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/main/src/main.ts`                         | Electron entry: windows, startup, wiring                                                                                                                                                                                  |
+| `app/main/src/startup/`                        | database path, safe open with fallbacks, legacy database notice                                                                                                                                                           |
+| `app/main/src/lifecycle/`                      | tray, menu, hide vs quit, exit coordination                                                                                                                                                                               |
+| `app/main/src/ipc/`, `app/main/src/windows/`   | IPC handlers, main and sticky windows                                                                                                                                                                                     |
+| `app/main/src/persistence/okr-store/`          | SQLite OKR store (schema, repository, writes, import, reviews)                                                                                                                                                            |
+| `app/main/src/clarification/`, `services/`     | clarification sessions, LLM client (cache, circuit breaker)                                                                                                                                                               |
+| `app/main/src/bootstrap/preload.ts`            | sandboxed preload, bundled to `preload.cjs`                                                                                                                                                                               |
+| `app/renderer/src/app/`                        | Angular app: `app.component` (main window), `clarification/` (wizard), `closed-loop/` (sticky shell, KR rows, review / history tabs, import / export / backup, reminders, drafts), `okr-sticky/` (note and regenerate UI) |
+| `packages/contracts/src/`                      | Zod schemas, IPC channel names, shared types                                                                                                                                                                              |
+| `tests/unit`, `tests/integration`, `tests/e2e` | Jest unit, Jest integration (real SQLite), Playwright + Electron                                                                                                                                                          |
+
+[docs/architecture.md](docs/architecture.md) has the full picture.
+
+## 5. Tests and checks
 
 ```bash
-# Build all packages in the correct order
-pnpm run build
-```
-
-Build order: contracts → main → renderer
-
-### 4. Verify Installation
-
-```bash
-# Run quality checks
 pnpm run lint
 pnpm run typecheck
-
-# Run unit tests
-pnpm run test:unit
-```
-
-All checks should pass before proceeding.
-
-## First Run
-
-### Start the Application
-
-```bash
-# Launch in development mode
-pnpm run dev
-```
-
-This command:
-
-1. Starts the Electron main process
-2. Serves the Angular renderer
-3. Enables hot reload for both processes
-4. Opens the Clarification Wizard window
-
-### Configure LLM Access
-
-On first run, the app will prompt for LLM configuration:
-
-1. Enter your API key (stored securely in OS keychain)
-2. Set the base URL (e.g., `https://api.openai.com/v1`)
-3. Select your model (e.g., `gpt-4`)
-
-Configuration is encrypted and stored locally.
-
-### Test the Clarification Flow
-
-1. Enter a goal like "Improve team productivity"
-2. Click "Start Clarification"
-3. Answer the AI-generated questions
-4. Generate OKRs
-5. View them in the sticky window
-
-## Development Workflow
-
-### Daily Development Commands
-
-```bash
-# Terminal 1: Start the app
-pnpm run dev
-
-# Terminal 2: Run tests in watch mode
-pnpm run test:unit --watch
-
-# Terminal 3: Type checking
-pnpm run typecheck --watch
-```
-
-### Making Changes
-
-**Frontend (Renderer):**
-
-```bash
-# Edit files in app/renderer/src/
-# Changes are hot-reloaded automatically
-```
-
-**Backend (Main Process):**
-
-```bash
-# Edit files in app/main/src/
-# Electron will restart automatically
-```
-
-**Shared Contracts:**
-
-```bash
-# Edit files in packages/contracts/src/
-# Must rebuild after changes:
-pnpm run build:contracts
-```
-
-### Running Tests
-
-```bash
-# Unit tests
-pnpm run test:unit
-
-# Component tests
+pnpm run test:unit            # rebuilds better-sqlite3 for Node first if needed
 pnpm run test:component
-
-# Integration tests
 pnpm run test:integration
-
-# E2E tests
-pnpm run test:e2e
-
-# All tests
-pnpm run test
+pnpm run test:e2e             # builds, rebuilds for Electron, runs Playwright (xvfb-run -a on headless Linux)
+pnpm run test:coverage        # merged coverage + the gate CI enforces
 ```
 
-### Before Committing
+better-sqlite3 is compiled for one runtime at a time. The test scripts switch it between Node and Electron when needed (`scripts/ensure-native.mjs`), so you can run them in any order.
 
-Always run the full quality check:
+- **Before a PR**, run the commands in [docs/ci.md](docs/ci.md#本地对应命令).
+- **Optional pre-push hook:** `pnpm run setup-hooks` (see [docs/GIT_HOOKS.md](docs/GIT_HOOKS.md)).
+- **Contribution rules** (CHANGELOG line, CI 7/7, coverage) are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-```bash
-# Format, lint, typecheck, and test
-pnpm run format
-pnpm run lint
-pnpm run typecheck
-pnpm run test:unit
-```
+## 6. If something goes wrong
 
-Or use the CI simulation script:
-
-```bash
-# Requires act and Docker
-pwsh scripts/act-run-ci.ps1
-```
-
-## Common Issues
-
-### Issue: `pnpm: command not found`
-
-**Solution:**
-
-```bash
-# Enable Corepack
-corepack enable
-
-# Or install pnpm directly
-npm install -g pnpm@9
-```
-
-### Issue: Build fails with "Cannot find module"
-
-**Solution:**
-
-```bash
-# Clean and rebuild
-rm -rf node_modules pnpm-lock.yaml
-pnpm install
-pnpm run build:contracts
-pnpm run build
-```
-
-### Issue: Type errors after git pull
-
-**Solution:**
-
-```bash
-# Update dependencies
-pnpm install
-
-# Rebuild contracts (they may have changed)
-pnpm run build:contracts
-pnpm run build
-```
-
-### Issue: Electron window does not appear
-
-**Solution:**
-
-```bash
-# Clear stale session data
-rm -rf data/
-
-# Kill any existing Electron processes
-pkill -f electron
-
-# Restart
-pnpm run dev
-```
-
-### Issue: Port already in use
-
-**Solution:**
-
-```bash
-# Find process using port 4200 (Angular dev server)
-lsof -i :4200
-kill -9 <PID>
-
-# Or use a different port
-pnpm run dev --port 4201
-```
-
-### Issue: E2E tests fail with timeout
-
-**Solution:**
-
-```bash
-# Ensure clean state
-rm -rf data/
-
-# Run with increased timeout
-pnpm run test:e2e --timeout 120000
-```
-
-### Issue: SQLite errors on Linux
-
-**Solution:**
-
-```bash
-# Install SQLite dependencies (Ubuntu/Debian)
-sudo apt-get install libsqlite3-dev
-
-# For other distros, see: https://github.com/WiseLibs/better-sqlite3/blob/master/docs/troubleshooting.md
-```
-
-### Issue: macOS Gatekeeper blocks the app
-
-**Solution:**
-
-```bash
-# Remove quarantine attribute
-xattr -dr com.apple.quarantine node_modules/electron/dist/Electron.app
-```
-
-### Issue: Windows build fails with native modules
-
-**Solution:**
-
-Install Visual Studio 2022 or 2026 (or Build Tools) with the "Desktop development with C++" workload.
-
-pnpm 9 bundles node-gyp 10.3.1, which does not detect Visual Studio 2026 (v18). Install node-gyp 12 or newer and point pnpm at it, or run the repo script:
-
-```powershell
-# PowerShell
-./scripts/setup-windows-native-build.ps1
-# or:
-npm install -g node-gyp@12
-$env:npm_config_node_gyp = "$(npm root -g)\node-gyp\bin\node-gyp.js"
-```
-
-See [docs/ci-cd-architecture.md](docs/ci-cd-architecture.md).
-
-### Issue: Sticky window does not stay on top
-
-**Solution:**
-
-```bash
-# On macOS, ensure ClarityOKR has Screen Recording permission
-# System Preferences → Security & Privacy → Screen Recording
-
-# On Linux (some DEs), check window manager settings
-# Some tiling window managers may override always-on-top
-
-# Kill and restart the app
-pkill -f electron
-rm -rf data/
-pnpm run dev
-```
-
-### Issue: OKR edit changes not saving
-
-**Solution:**
-
-```bash
-# Check write permissions on data/ directory
-ls -la data/
-
-# Clear stale OKR data
-rm -rf data/okr/
-
-# Ensure the app has proper file system access
-# On macOS: System Preferences → Security & Privacy → Files and Folders
-```
-
-### Issue: LLM API calls failing
-
-**Solution:**
-
-```bash
-# Check your .env configuration
-cat app/main/.env
-
-# Verify API key is valid
-# Check LLM_BASE_URL is accessible from your network
-
-# Enable debug logging
-DEBUG=true pnpm run dev
-```
-
-### Issue: Hot reload not working
-
-**Solution:**
-
-```bash
-# For renderer changes: should auto-reload
-# For main process changes: Electron auto-restarts
-
-# If stuck, manually restart
-pnpm run dev
-
-# Clear Angular cache
-rm -rf app/renderer/.angular
-```
-
-## Next Steps
-
-### Explore the Codebase
-
-| Path                                  | Description                    |
-| ------------------------------------- | ------------------------------ |
-| `app/main/src/bootstrap/`             | IPC channel registration       |
-| `app/main/src/clarification/`         | Domain logic, state machine    |
-| `app/main/src/services/`              | LLM agent, encryption, storage |
-| `app/renderer/src/app/clarification/` | Wizard UI component            |
-| `app/renderer/src/app/okr-sticky/`    | Sticky window UI               |
-| `packages/contracts/src/`             | Shared Zod schemas             |
-
-### Read the Documentation
-
-- **[README.md](README.md)** - Project overview and architecture
-- **[docs/architecture.md](docs/architecture.md)** - Detailed architecture documentation
-- **[docs/ci-simulation.md](docs/ci-simulation.md)** - Local CI testing
-- **[docs/troubleshooting.md](docs/troubleshooting.md)** - Extended troubleshooting guide
-
-### Join the Community
-
-- Check existing issues and PRs
-- Follow the contributing guidelines in [README.md](README.md)
-
-### Development Tips
-
-1. **Use strict TypeScript**: The project enforces `strict: true`. No `any` types without justification.
-
-2. **ESM imports only**: All imports must use `.js` extensions for NodeNext resolution.
-
-3. **Test-first development**: Write failing tests before implementing features.
-
-4. **DDD boundaries**: Respect domain boundaries between clarification, OKR generation, and persistence.
-
-5. **Fail-fast**: Validate at boundaries and handle errors explicitly.
-
-### Environment Variables
-
-Create a `.env` file in `app/main/` for local development:
-
-```bash
-# LLM Configuration
-LLM_API_KEY=your_api_key
-LLM_BASE_URL=https://api.openai.com/v1
-LLM_MODEL=gpt-4
-
-# Debug mode
-DEBUG=true
-LOG_LEVEL=debug
-```
-
-### Useful Aliases
-
-Add to your shell profile:
-
-```bash
-# ClarityOKR aliases
-alias cokr='cd /path/to/ClarityOKR'
-alias cokr-dev='pnpm run dev'
-alias cokr-test='pnpm run test:unit --watch'
-alias cokr-build='pnpm run build'
-alias cokr-lint='pnpm run lint && pnpm run typecheck'
-alias cokr-clean='rm -rf data/ node_modules/.cache'
-```
-
----
-
-**You're ready to develop!** Start with `pnpm run dev` and explore the clarification flow.
+- [docs/build-troubleshooting.md](docs/build-troubleshooting.md): install, build and native modules.
+- [docs/troubleshooting.md](docs/troubleshooting.md): running the app and tests; data and log locations.
