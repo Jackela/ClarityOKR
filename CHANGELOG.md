@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- 发布版的界面现在真正按「生产」配置构建：此前 `angular.json` 没有为生产构建替换环境文件，安装包里的界面一直用的是开发配置（`production: false`、日志级别 DEBUG）。现在 `ng build`（含 CI、Release 与安装包）默认使用 `environment.prod.ts`（`production: true`、日志级别 ERROR），`ng serve` 本地开发仍用 `environment.ts`。日志级别也改为在界面启动时就生效（原先在启动完成后才设置，启动阶段的调试日志总会输出）。用户可见的变化：开发者工具控制台不再输出调试 / 信息级日志；澄清向导若遇到不合法的状态跳转，会记录错误并停留在当前步骤，而不是抛出异常。界面外观不变。构建后会检查界面包确实带着生产配置（`scripts/check-renderer-env.mjs`，CI 的 `build:ci` 与 `test:release-config` 都会执行）。
+
 ### Internal
 
 - 依赖 minor / patch 全量更新（T-25）：Electron 45.4.1 → 45.5.0（Chromium 156.0.8078.100 → 156.0.8078.109，内置 Node 仍为 24.22.3）、`lru-cache` `^11.2.7` → `^11.5.4`（锁定 11.5.3 → 11.5.4）、`nock` 15.0.6 → 15.0.7（仅集成测试，带上 `@mswjs/interceptors` 0.45.12 → 0.45.14）；`.nvmrc` 24.19.0 → 24.23.0（Node 24 最新 patch；CI / 发布的 `NODE_VERSION: '24'` 本就取最新 24.x，`engines` `>=24.0.0` 为下限不变）；`packageManager` pnpm 9.0.0 → 9.15.9（CI 安装的 `pnpm@9` 即 9.15.9；本地需 pnpm ≥ 9.15.9，否则 pnpm 报 `ERR_PNPM_BAD_PM_VERSION`）。`.github/dependabot.yml`：新增忽略 `typescript` 主版本（TypeScript 7 不提供 JS 编译器 API，Angular 22.3 / typescript-eslint 8.74 不支持，[#235](https://github.com/Jackela/ClarityOKR/pull/235) 失败，跟踪 [#236](https://github.com/Jackela/ClarityOKR/issues/236)）。Angular 已是最新 22.3.0；`@types/node` 24.x 已是最新 24.19.4（26 按既有策略不升，须与运行时 Node 24 一致）。E2E 254 张截图与 main 逐像素相同；`.deb` 的 `app.asar` 文件清单相同，内容只有 `package.json` 中 `lru-cache` 的版本范围不同（安装包里的 lru-cache 本来就是 11.5.4）。

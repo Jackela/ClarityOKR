@@ -40,13 +40,34 @@
             "sourceMap": false,
             "namedChunks": false,
             "extractLicenses": false
-          }
+          },
+          "configurations": {
+            "production": {
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.prod.ts"
+                }
+              ]
+            },
+            "development": {}
+          },
+          "defaultConfiguration": "production"
         },
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
             "buildTarget": "clarityokr:build"
-          }
+          },
+          "configurations": {
+            "production": {
+              "buildTarget": "clarityokr:build:production"
+            },
+            "development": {
+              "buildTarget": "clarityokr:build:development"
+            }
+          },
+          "defaultConfiguration": "development"
         }
       }
     }
