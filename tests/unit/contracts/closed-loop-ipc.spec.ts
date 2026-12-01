@@ -521,6 +521,8 @@ describe('parseRegenerateKrsRequest (§3.7)', () => {
     [{ okrId: 'o', krIds: [' '] }, 'empty'],
     [{ okrId: 'o', krIds: Array.from({ length: 11 }, (_, i) => `k${i}`) }, 'above_max'],
     [{ okrId: 'o', policy: 'overwrite' }, 'unknown_field'],
+    [{ krIds: ['a'] }, 'missing'],
+    [{ okrId: 'o', krIds: ['k'.repeat(129)] }, 'too_long'],
   ])('rejects %j (%s)', (payload, reason) => {
     const parsed = parseRegenerateKrsRequest(payload);
     expect(parsed.ok).toBe(false);
