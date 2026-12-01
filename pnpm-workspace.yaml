@@ -5,4 +5,3 @@ packages:
   - 'tests/unit'
   - 'tests/e2e'
   - 'tests/integration'
-  - 'tests/performance'
