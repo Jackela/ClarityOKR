@@ -1,6 +1,6 @@
 # ClarityOKR
 
-[![Version](https://img.shields.io/badge/version-0.3.8-blue)](./package.json)
+[![Version](https://img.shields.io/badge/version-0.3.9-blue)](./package.json)
 [![CI](https://github.com/Jackela/ClarityOKR/actions/workflows/ci.yml/badge.svg)](https://github.com/Jackela/ClarityOKR/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Jackela/ClarityOKR)](https://github.com/Jackela/ClarityOKR/releases/latest)
 
@@ -62,7 +62,7 @@ Examples:
 ```bash
 # macOS / Linux, from a terminal
 LLM_API_KEY=sk-... /Applications/ClarityOKR.app/Contents/MacOS/ClarityOKR   # macOS
-LLM_API_KEY=sk-... ./ClarityOKR-0.3.8-linux-x86_64.AppImage                 # Linux
+LLM_API_KEY=sk-... ./ClarityOKR-0.3.9-linux-x86_64.AppImage                 # Linux
 ```
 
 ```powershell

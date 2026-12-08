@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.9] - 2026-12-08
+
 ### Fixed
 
 - 发布版的界面现在真正按「生产」配置构建：此前 `angular.json` 没有为生产构建替换环境文件，安装包里的界面一直用的是开发配置（`production: false`、日志级别 DEBUG）。现在 `ng build`（含 CI、Release 与安装包）默认使用 `environment.prod.ts`（`production: true`、日志级别 ERROR），`ng serve` 本地开发仍用 `environment.ts`。日志级别也改为在界面启动时就生效（原先在启动完成后才设置，启动阶段的调试日志总会输出）。用户可见的变化：开发者工具控制台不再输出调试 / 信息级日志；澄清向导若遇到不合法的状态跳转，会记录错误并停留在当前步骤，而不是抛出异常。界面外观不变。构建后会检查界面包确实带着生产配置（`scripts/check-renderer-env.mjs`，CI 的 `build:ci` 与 `test:release-config` 都会执行）。
@@ -43,6 +45,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 仅文档（T-27）：CI / 开发 / 发布文档与当前代码对齐。五份重叠的 CI 文档（`ci-architecture` / `ci-cd-architecture` / `ci-performance-optimization` / `ci-simulation` / `ci-validation-checklist`）与 `testing-ci-scripts` 合并为 `docs/ci.md`，`troubleshooting-guide.md` 并入 `docs/troubleshooting.md`（删除早已不存在的 JSON 文件存储内容，改为 SQLite 数据库、`backups/`、`main.log` 的实际位置）；`docs/releases/clarify-okr-desktop.md` 改写为 `docs/release.md`，描述当前 Release 工作流（tag 推送、`workflow_dispatch` 的 `tag` / `upload` / `ref` dry run、Attach、`SHA256SUMS.txt` 及校验方法、签名 secrets），删除不存在的 `dist:*` 脚本与自动更新内容；`GIT_HOOKS.md` 按 `scripts/setup-hooks.sh` 实际的 6 项检查重写；`build-troubleshooting.md`、`CONTRIBUTING.md`、`tests/e2e/E2E_BEST_PRACTICES.md` 去掉不存在的脚本（`act-run-clarify-okr-e2e.ps1`、`check-env.sh`）、错误的 Node 版本与仓库地址；`CHANGELOG.md` 去掉两处多余空行使其通过 Prettier（历史条目未改）；`docs/release.md` 的校验 / 未签名说明与 `docs/troubleshooting.md` 的用户部分经文字润色（命令、路径与链接不变）。代码未改。
 - 仅文档（T-27）：README 与面向用户 / 开发者的入门文档与当前代码对齐。README 重写：开头说明、下载与未签名提示、SHA-256 校验入口、AI 服务配置（目前只读环境变量 `LLM_API_KEY` 等，没有设置界面，应用不保存密钥——原文「API key 加密存入系统钥匙串」「在 `app/main/.env` 配置」均已不成立）、功能（含导入 / 备份、提醒、草稿恢复、主题）、数据位置、已知限制、开发命令与文档索引；删除指向不存在的 `clarify-okr.yml` 的徽章、过时的版本（Angular 20 / TypeScript 5.9）、占位截图、`data/` 目录与热重载等说法。`quickstart.md` 改写为开发者入门（Node 24、`pnpm dev` 实际行为、目录说明、测试命令），删除不存在的首次运行配置界面、`package:dev`、`app/main/.env`、`data/` 等内容。`MANUAL_TEST_CHECKLIST.md` 顶部标注为 2026-03 的历史记录，正文不改。`SECURITY.md` 补上私密报告入口与审计 / 密钥说明，并写明窗口启用 Chromium 沙箱、页面有严格的内容安全策略（CSP）。README 与 SECURITY 的用户文字经润色（命令、路径与链接不变）。代码未改。
 - 文档：重写 docs/architecture.md 与组件 README 以对齐现有代码；合并两份澄清状态机文档；更新 contracts 的 clarify-to-okr 说明；删除已失效的持久化/状态迁移/维护记录文档；为历史规格与计划加注说明。
+
+### Known issues
+
+- 「未实测」：以下行为只有自动化测试，尚未在真机上手动验证（真机清单 [#200](https://github.com/Jackela/ClarityOKR/issues/200)；能在 GitHub 托管机器上模拟的部分已由 E2E 与 `Install smoke` 覆盖）
+  - 系统托盘图标的真实显示、tooltip 与点击：macOS、Windows、Linux 均未实测
+  - 真实 Dock 点击唤回便签、Dock 右键「退出」：macOS 未实测
+  - ⌘Q 真实按键（含未保存修改时的确认）：macOS 未实测
+  - Windows 真实注销 / 关机时保存草稿并在下次启动提供恢复
+  - 下载后的首次安装与启动（SmartScreen / Gatekeeper 提示）未实测
+- Windows / Linux 上无法创建托盘图标时，关闭或隐藏最后一个可见窗口会直接退出应用（按钮提示里有说明）
+- 安装包未签名（macOS、Windows）
+- LLM API key 只能通过环境变量 `LLM_API_KEY` 提供，应用内没有输入入口，也不会把 key 存到磁盘（[#234](https://github.com/Jackela/ClarityOKR/issues/234)）
 
 ## [0.3.8] - 2026-11-24
 
@@ -386,7 +400,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Comprehensive test suite (unit, component, integration, E2E)
 - CI/CD pipeline with multi-platform builds
 
-[unreleased]: https://github.com/Jackela/ClarityOKR/compare/v0.3.8...HEAD
+[unreleased]: https://github.com/Jackela/ClarityOKR/compare/v0.3.9...HEAD
+[0.3.9]: https://github.com/Jackela/ClarityOKR/compare/v0.3.8...v0.3.9
 [0.3.8]: https://github.com/Jackela/ClarityOKR/compare/v0.3.7...v0.3.8
 [0.3.7]: https://github.com/Jackela/ClarityOKR/compare/v0.3.6...v0.3.7
 [0.3.6]: https://github.com/Jackela/ClarityOKR/compare/v0.3.5...v0.3.6
