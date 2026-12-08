@@ -44,7 +44,7 @@
     "build:main": "pnpm --filter @clarityokr/main run build",
     "clean": "pnpm --filter @clarityokr/contracts run clean 2>/dev/null || true && pnpm --filter @clarityokr/main run clean 2>/dev/null || true && rimraf app/renderer/dist",
     "rebuild": "pnpm run clean && pnpm run build",
-    "dev": "pnpm --filter @clarityokr/desktop run dev",
+    "dev": "pnpm run build && pnpm run native:electron && pnpm --filter @clarityokr/main run dev",
     "test": "pnpm run test:unit && pnpm run test:integration && pnpm run test:component && pnpm run test:e2e",
     "native:node": "node scripts/ensure-native.mjs node",
     "native:electron": "node scripts/ensure-native.mjs electron",

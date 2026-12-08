@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 仅主进程内部重构（T-26 PR-G4）：`windows/clarification-ipc-router.ts` 的 `ClarificationIpcRouter.registerHandlers`（117 行）拆为每个通道一个处理函数工厂（`clarificationPrompt` / `clarificationRespond` / `llmNextQuestion` / `llmGenerateDraft` / `okrUpdate` / `stickyReopen` / `okrLatest` / `okrGenerate`，最长 34 行），依赖仍在注册时取用，处理函数代码逐字不变，注册的通道、顺序及 `handle` / `on` 方式不变；新增单元测试锁定注册顺序、注册时绑定依赖以及新旧载荷格式的报错（重构前后均通过）。行为未改。
 - 仅渲染进程内部重构（T-26 PR-G3）：主窗口「恢复草稿」的 `AppComponent.applyDraft`（103 行、圈复杂度 31）拆出纯提取的 `switchToDraftOkr`（先切换到草稿所属 OKR）、`restoreWizardDraft`（目标与向导步骤）、`restoreIntentField`（回滚时还原目标输入框及其校验状态）、模块级 `noteRowsOfShownOkr`、`focusSoon`，`applyDraft` 降到 48 行、复杂度 20；执行顺序与每段代码逐字不变。行为与界面未改（截图逐像素对比一致）。
 - 仅渲染进程内部重构（T-26 PR-G2）：澄清向导的 `reduceClarificationState`（`switch`，圈复杂度 27）改为「每个 action 一个纯函数」的映射表 `ACTION_REDUCERS`，各分支代码逐字搬出，入口函数复杂度降为 2（最高的 `restore` 为 9）；未知 action 类型仍原样返回当前状态（用 `Object.hasOwn` 判断，`toString` / `__proto__` 等也不会误命中）。新增组件测试覆盖未知 action 与直通型 action（重构前后均通过）。行为未改。
+- 仅开发脚本（T-27）：根目录 `pnpm dev` 原先指向不存在的 `@clarityokr/desktop` 包，执行后只提示「No projects matched」什么也不做；现改为先 `pnpm run build`、确保 better-sqlite3 为 Electron 编译（`native:electron`），再在 `app/main` 用 `electron --inspect=5858 .` 启动桌面应用（界面为生产构建，与安装包一致）。产品代码未改。
 
 ## [0.3.8] - 2026-11-24
 
