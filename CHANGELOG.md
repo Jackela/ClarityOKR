@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 仅渲染进程内部重构（T-26 PR-G3）：主窗口「恢复草稿」的 `AppComponent.applyDraft`（103 行、圈复杂度 31）拆出纯提取的 `switchToDraftOkr`（先切换到草稿所属 OKR）、`restoreWizardDraft`（目标与向导步骤）、`restoreIntentField`（回滚时还原目标输入框及其校验状态）、模块级 `noteRowsOfShownOkr`、`focusSoon`，`applyDraft` 降到 48 行、复杂度 20；执行顺序与每段代码逐字不变。行为与界面未改（截图逐像素对比一致）。
 - 仅渲染进程内部重构（T-26 PR-G2）：澄清向导的 `reduceClarificationState`（`switch`，圈复杂度 27）改为「每个 action 一个纯函数」的映射表 `ACTION_REDUCERS`，各分支代码逐字搬出，入口函数复杂度降为 2（最高的 `restore` 为 9）；未知 action 类型仍原样返回当前状态（用 `Object.hasOwn` 判断，`toString` / `__proto__` 等也不会误命中）。新增组件测试覆盖未知 action 与直通型 action（重构前后均通过）。行为未改。
 - 仅开发脚本（T-27）：根目录 `pnpm dev` 原先指向不存在的 `@clarityokr/desktop` 包，执行后只提示「No projects matched」什么也不做；现改为先 `pnpm run build`、确保 better-sqlite3 为 Electron 编译（`native:electron`），再在 `app/main` 用 `electron --inspect=5858 .` 启动桌面应用（界面为生产构建，与安装包一致）。产品代码未改。
+- 仅文档（T-27）：CI / 开发 / 发布文档与当前代码对齐。五份重叠的 CI 文档（`ci-architecture` / `ci-cd-architecture` / `ci-performance-optimization` / `ci-simulation` / `ci-validation-checklist`）与 `testing-ci-scripts` 合并为 `docs/ci.md`，`troubleshooting-guide.md` 并入 `docs/troubleshooting.md`（删除早已不存在的 JSON 文件存储内容，改为 SQLite 数据库、`backups/`、`main.log` 的实际位置）；`docs/releases/clarify-okr-desktop.md` 改写为 `docs/release.md`，描述当前 Release 工作流（tag 推送、`workflow_dispatch` 的 `tag` / `upload` / `ref` dry run、Attach、`SHA256SUMS.txt` 及校验方法、签名 secrets），删除不存在的 `dist:*` 脚本与自动更新内容；`GIT_HOOKS.md` 按 `scripts/setup-hooks.sh` 实际的 6 项检查重写；`build-troubleshooting.md`、`CONTRIBUTING.md`、`tests/e2e/E2E_BEST_PRACTICES.md` 去掉不存在的脚本（`act-run-clarify-okr-e2e.ps1`、`check-env.sh`）、错误的 Node 版本与仓库地址；`CHANGELOG.md` 去掉两处多余空行使其通过 Prettier（历史条目未改）；`docs/release.md` 的校验 / 未签名说明与 `docs/troubleshooting.md` 的用户部分经文字润色（命令、路径与链接不变）。代码未改。
 
 ## [0.3.8] - 2026-11-24
 
@@ -76,7 +77,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Windows / Linux 上无法创建托盘图标时，关闭或隐藏最后一个可见窗口会直接退出应用（按钮提示里有说明）
 - macOS 安装包未签名
 
-
 ## [0.3.7] - 2026-11-21
 
 ### Changed
@@ -102,7 +102,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Electron 45 安装包：Linux AppImage 已在 Xvfb 下启动冒烟（主窗口加载、数据库建立）；Windows / macOS 安装后首次启动未实测（跟踪 #45）
 - Windows / Linux 上无法创建托盘图标时，关闭或隐藏最后一个可见窗口会直接退出应用（按钮提示里有说明）
 - macOS 安装包未签名
-
 
 ## [0.3.6] - 2026-11-21
 
@@ -135,7 +134,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Windows 注销 / 关机时保存草稿并在下次启动提供恢复（#110，跟踪 #45）
 - Windows / Linux 上无法创建托盘图标时，关闭或隐藏最后一个可见窗口会直接退出应用（按钮提示里有说明）
 - macOS 安装包未签名
-
 
 ## [0.3.5] - 2026-11-16
 
