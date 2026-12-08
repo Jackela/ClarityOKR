@@ -1,5 +1,7 @@
 # Implementation Plan: Clarify-to-OKR Desktop Flow
 
+> **历史文档。** 这是功能开发时的规格材料，文中的文件路径、命令和任务状态反映的是当时的仓库，很多已被移动、改名或删除，不会再更新。现状请看 [docs/architecture.md](../../docs/architecture.md) 和 [README](../../README.md)。
+
 **Branch**: `001-clarify-okr-flow` | **Date**: 2025-10-31 | **Spec**: [Clarify-to-OKR Desktop Flow](./spec.md)
 **Input**: Feature specification from `/specs/001-clarify-okr-flow/spec.md`
 
