@@ -28,7 +28,7 @@
   "engines": {
     "node": ">=24.0.0"
   },
-  "packageManager": "pnpm@9.0.0",
+  "packageManager": "pnpm@9.15.9",
   "scripts": {
     "setup-hooks": "./scripts/setup-hooks.sh",
     "test:integration": "pnpm run native:node && pnpm --filter @clarityokr/tests-integration run test",
@@ -44,7 +44,7 @@
     "build:main": "pnpm --filter @clarityokr/main run build",
     "clean": "pnpm --filter @clarityokr/contracts run clean 2>/dev/null || true && pnpm --filter @clarityokr/main run clean 2>/dev/null || true && rimraf app/renderer/dist",
     "rebuild": "pnpm run clean && pnpm run build",
-    "dev": "pnpm --filter @clarityokr/desktop run dev",
+    "dev": "pnpm run build && pnpm run native:electron && pnpm --filter @clarityokr/main run dev",
     "test": "pnpm run test:unit && pnpm run test:integration && pnpm run test:component && pnpm run test:e2e",
     "native:node": "node scripts/ensure-native.mjs node",
     "native:electron": "node scripts/ensure-native.mjs electron",
@@ -94,7 +94,12 @@
   "pnpm": {
     "overrides": {
       "glob@>=9.0.0 <14.0.2": "^14.0.2",
-      "minimatch@>=7.0.0 <11.0.1": "^11.0.1"
+      "minimatch@>=7.0.0 <11.0.1": "^11.0.1",
+      "tar@<8.1.5": "^8.1.5",
+      "ws@>=8.0.0 <8.23.1": "^8.23.1"
+    },
+    "patchedDependencies": {
+      "node-gyp@12.4.0": "patches/node-gyp@12.4.0.patch"
     }
   },
   "main": "app/main/dist/main.js"

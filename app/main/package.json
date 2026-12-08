@@ -13,8 +13,8 @@
   "dependencies": {
     "@clarityokr/contracts": "workspace:^",
     "better-sqlite3": "^13.2.0",
-    "electron": "45.4.1",
-    "lru-cache": "^11.2.7",
+    "electron": "45.5.0",
+    "lru-cache": "^11.5.4",
     "opossum": "^10.0.0",
     "zod": "^4.6.7"
   },

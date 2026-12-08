@@ -1,9 +1,6 @@
 import type { Logger } from '../../core/services/logger.service';
 import { environment } from '../../../environments/environment';
-import {
-  type ClarificationState,
-  type StateAction,
-} from './clarification-state.types.js';
+import { type ClarificationState, type StateAction } from './clarification-state.types.js';
 import { INITIAL_STATE, VALID_TRANSITIONS } from './clarification-state.constants.js';
 
 /**
@@ -46,6 +43,153 @@ export function validateClarificationTransition(
   return newState;
 }
 
+type ActionOf<T extends StateAction['type']> = Extract<StateAction, { type: T }>;
+type ActionReducer<T extends StateAction['type']> = (
+  state: ClarificationState,
+  action: ActionOf<T>,
+  logger: Logger,
+) => ClarificationState;
+
+function start(state: ClarificationState, action: ActionOf<'START'>, logger: Logger) {
+  const newState: ClarificationState = {
+    ...INITIAL_STATE,
+    workflowState: 'loading',
+    isLoading: true,
+    intent: action.payload.intent,
+  };
+  return validateClarificationTransition(state, newState, logger);
+}
+
+function setPrompt(state: ClarificationState, action: ActionOf<'SET_PROMPT'>, logger: Logger) {
+  const { prompt } = action.payload;
+  if (!prompt) {
+    return { ...state, currentPrompt: null };
+  }
+  const newState: ClarificationState = {
+    ...state,
+    currentPrompt: prompt,
+    isLoading: false,
+    workflowState: 'prompting',
+    history: [...state.history, prompt],
+  };
+  return validateClarificationTransition(state, newState, logger);
+}
+
+function setLoading(state: ClarificationState, action: ActionOf<'SET_LOADING'>) {
+  const { loading } = action.payload;
+  const newWorkflowState = loading ? 'loading' : state.workflowState;
+  return {
+    ...state,
+    isLoading: loading,
+    workflowState: newWorkflowState,
+    ...(loading && { validationError: null }),
+  };
+}
+
+function setError(state: ClarificationState, action: ActionOf<'SET_ERROR'>, logger: Logger) {
+  const { error } = action.payload;
+  if (!error) {
+    return { ...state, error: null };
+  }
+  const newState: ClarificationState = {
+    ...state,
+    error,
+    isLoading: false,
+    workflowState: 'error',
+  };
+  return validateClarificationTransition(state, newState, logger);
+}
+
+function clearError(state: ClarificationState) {
+  const newWorkflowState = state.workflowState === 'error' ? 'idle' : state.workflowState;
+  return {
+    ...state,
+    error: null,
+    workflowState: newWorkflowState,
+  };
+}
+
+function recordSelection(state: ClarificationState, action: ActionOf<'RECORD_SELECTION'>) {
+  const { promptId, optionId } = action.payload;
+  const newSelections = { ...state.selections, [promptId]: optionId };
+  const selectionCount = Object.keys(newSelections).length;
+
+  // 自动计算就绪状态: 至少1个选择即为ready
+  const isReadyToGenerate = selectionCount >= 1;
+  const newWorkflowState = isReadyToGenerate ? 'ready' : state.workflowState;
+
+  return {
+    ...state,
+    selections: newSelections,
+    isReadyToGenerate,
+    workflowState: newWorkflowState,
+    validationError: null,
+  };
+}
+
+function setGenerating(
+  state: ClarificationState,
+  _action: ActionOf<'SET_GENERATING'>,
+  logger: Logger,
+) {
+  const newState: ClarificationState = {
+    ...state,
+    isLoading: true,
+    workflowState: 'generating',
+  };
+  return validateClarificationTransition(state, newState, logger);
+}
+
+function setCompleted(
+  state: ClarificationState,
+  _action: ActionOf<'SET_COMPLETED'>,
+  logger: Logger,
+) {
+  const newState: ClarificationState = {
+    ...state,
+    isLoading: false,
+    workflowState: 'completed',
+  };
+  return validateClarificationTransition(state, newState, logger);
+}
+
+function restore(_state: ClarificationState, action: ActionOf<'RESTORE'>): ClarificationState {
+  const { intent, sessionId, steps, ready } = action.payload;
+  const history = steps.map((s) => s.prompt);
+  const selections: Record<string, string> = {};
+  for (const s of steps) if (s.selectedOptionId) selections[s.prompt.id] = s.selectedOptionId;
+  const answered = Object.keys(selections).length > 0;
+  const last = steps.at(-1);
+  return {
+    ...INITIAL_STATE,
+    intent,
+    sessionId,
+    history,
+    selections,
+    isReadyToGenerate: answered,
+    currentPrompt: ready ? null : (last?.prompt ?? null),
+    workflowState: ready || last?.selectedOptionId ? 'ready' : 'prompting',
+  };
+}
+
+/** One pure reducer per action type (T-26 PR-G2: the former switch, case bodies unchanged). */
+const ACTION_REDUCERS: { [T in StateAction['type']]: ActionReducer<T> } = {
+  START: start,
+  SET_PROMPT: setPrompt,
+  SET_LOADING: setLoading,
+  SET_ERROR: setError,
+  CLEAR_ERROR: clearError,
+  RECORD_SELECTION: recordSelection,
+  SET_SESSION_ID: (state, action) => ({ ...state, sessionId: action.payload.sessionId }),
+  SET_VALIDATION_ERROR: (state, action) => ({ ...state, validationError: action.payload.message }),
+  SET_INTENT: (state, action) => ({ ...state, intent: action.payload.intent }),
+  SET_GENERATING: setGenerating,
+  SET_COMPLETED: setCompleted,
+  RESTORE: restore,
+  LOAD_SNAPSHOT: (_state, action) => action.payload.state,
+  RESET: () => INITIAL_STATE,
+};
+
 /**
  * Reducer - Pure function that processes all state transitions.
  *
@@ -65,143 +209,10 @@ export function reduceClarificationState(
   logger: Logger,
 ): ClarificationState {
   logger.debug('[STATE-MACHINE] Reducer processing:', action.type);
-
-  switch (action.type) {
-    case 'START': {
-      const newState: ClarificationState = {
-        ...INITIAL_STATE,
-        workflowState: 'loading',
-        isLoading: true,
-        intent: action.payload.intent,
-      };
-      return validateClarificationTransition(state, newState, logger);
-    }
-
-    case 'SET_PROMPT': {
-      const { prompt } = action.payload;
-      if (!prompt) {
-        return { ...state, currentPrompt: null };
-      }
-      const newState: ClarificationState = {
-        ...state,
-        currentPrompt: prompt,
-        isLoading: false,
-        workflowState: 'prompting',
-        history: [...state.history, prompt],
-      };
-      return validateClarificationTransition(state, newState, logger);
-    }
-
-    case 'SET_LOADING': {
-      const { loading } = action.payload;
-      const newWorkflowState = loading ? 'loading' : state.workflowState;
-      return {
-        ...state,
-        isLoading: loading,
-        workflowState: newWorkflowState,
-        ...(loading && { validationError: null }),
-      };
-    }
-
-    case 'SET_ERROR': {
-      const { error } = action.payload;
-      if (!error) {
-        return { ...state, error: null };
-      }
-      const newState: ClarificationState = {
-        ...state,
-        error,
-        isLoading: false,
-        workflowState: 'error',
-      };
-      return validateClarificationTransition(state, newState, logger);
-    }
-
-    case 'CLEAR_ERROR': {
-      const newWorkflowState = state.workflowState === 'error' ? 'idle' : state.workflowState;
-      return {
-        ...state,
-        error: null,
-        workflowState: newWorkflowState,
-      };
-    }
-
-    case 'RECORD_SELECTION': {
-      const { promptId, optionId } = action.payload;
-      const newSelections = { ...state.selections, [promptId]: optionId };
-      const selectionCount = Object.keys(newSelections).length;
-
-      // 自动计算就绪状态: 至少1个选择即为ready
-      const isReadyToGenerate = selectionCount >= 1;
-      const newWorkflowState = isReadyToGenerate ? 'ready' : state.workflowState;
-
-      return {
-        ...state,
-        selections: newSelections,
-        isReadyToGenerate,
-        workflowState: newWorkflowState,
-        validationError: null,
-      };
-    }
-
-    case 'SET_SESSION_ID': {
-      return { ...state, sessionId: action.payload.sessionId };
-    }
-
-    case 'SET_VALIDATION_ERROR': {
-      return { ...state, validationError: action.payload.message };
-    }
-
-    case 'SET_INTENT': {
-      return { ...state, intent: action.payload.intent };
-    }
-
-    case 'SET_GENERATING': {
-      const newState: ClarificationState = {
-        ...state,
-        isLoading: true,
-        workflowState: 'generating',
-      };
-      return validateClarificationTransition(state, newState, logger);
-    }
-
-    case 'SET_COMPLETED': {
-      const newState: ClarificationState = {
-        ...state,
-        isLoading: false,
-        workflowState: 'completed',
-      };
-      return validateClarificationTransition(state, newState, logger);
-    }
-
-    case 'RESTORE': {
-      const { intent, sessionId, steps, ready } = action.payload;
-      const history = steps.map((s) => s.prompt);
-      const selections: Record<string, string> = {};
-      for (const s of steps) if (s.selectedOptionId) selections[s.prompt.id] = s.selectedOptionId;
-      const answered = Object.keys(selections).length > 0;
-      const last = steps.at(-1);
-      return {
-        ...INITIAL_STATE,
-        intent,
-        sessionId,
-        history,
-        selections,
-        isReadyToGenerate: answered,
-        currentPrompt: ready ? null : (last?.prompt ?? null),
-        workflowState: ready || last?.selectedOptionId ? 'ready' : 'prompting',
-      };
-    }
-
-    case 'LOAD_SNAPSHOT': {
-      return action.payload.state;
-    }
-
-    case 'RESET': {
-      return INITIAL_STATE;
-    }
-
-    default:
-      return state;
+  // An unknown action type (not in the union) leaves the state as it is, like the former default.
+  if (!Object.hasOwn(ACTION_REDUCERS, action.type)) {
+    return state;
   }
+  const reduce = ACTION_REDUCERS[action.type] as ActionReducer<StateAction['type']>;
+  return reduce(state, action as never, logger);
 }
