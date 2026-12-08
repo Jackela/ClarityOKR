@@ -55,7 +55,7 @@
     Shows the full act command without executing it.
 
 .LINK
-    docs/ci-simulation.md
+    docs/ci.md
 #>
 
 Param(
@@ -254,7 +254,7 @@ if ($exitCode -eq 0) {
   Write-Host ""
   Write-Error "Workflow failed with exit code: $exitCode"
   Write-Host "Review the output above for error details." -ForegroundColor Yellow
-  Write-Host "See docs/ci-simulation.md for troubleshooting guidance." -ForegroundColor Yellow
+  Write-Host "See docs/ci.md for troubleshooting guidance." -ForegroundColor Yellow
   Write-Host ""
 }
 

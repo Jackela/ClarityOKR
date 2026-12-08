@@ -1,5 +1,7 @@
 # Clarification状态机重构实施计划
 
+> **历史文档。** 这份实施计划（可区分联合 + `@ngrx/component-store`）没有按原样实施，项目里没有 ComponentStore，文中的路径也已不存在。现状见 [clarification-state-machine.md](../clarification-state-machine.md)。
+
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task.
 
 **Goal:** 将Clarification状态管理从基于`VALID_TRANSITIONS`对象的模式重构为显式状态机模式，使用可区分联合类型(discriminated unions)表示状态。

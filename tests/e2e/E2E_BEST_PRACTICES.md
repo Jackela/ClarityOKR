@@ -31,13 +31,7 @@ await waitForStateChange(page, {
 
 ### 2. 测试隔离 (任务18.4)
 
-每个测试必须使用干净的初始状态：
-
-```typescript
-test.beforeEach(async () => {
-  await cleanupPersistenceFiles();
-});
-```
+每个测试必须使用干净的初始状态。`fixtures/index.ts` 的 `electronApp` fixture 会为每个测试启动一个新的 Electron 进程，并通过 `E2E_DB_PATH` 把数据库放在该测试自己的输出目录（`testInfo.outputPath('clarityokr.db')`），测试之间不共享数据。不要在测试里读写真实的 userData 目录。
 
 ### 3. 合理的超时值 (任务18.7)
 
@@ -49,7 +43,7 @@ export const TIMEOUTS = {
   standard: 15000, // 标准操作
   slow: 30000, // 慢操作（如加载指示器）
   verySlow: 60000, // 极慢操作（如应用启动）
-  maximum: 60000, // 最大超时（之前120s太长了）
+  maximum: 120000, // 单个测试的上限（playwright.ci.config.ts 的 timeout）
 };
 ```
 
@@ -119,13 +113,13 @@ for (let i = 0; i < 5; i++) {
 ### 启用详细日志
 
 ```bash
-DEBUG=pw:api npm run test:e2e
+DEBUG=pw:api pnpm run test:e2e
 ```
 
 ### 使用Playwright UI模式
 
 ```bash
-npx playwright test --ui
+cd tests/e2e && pnpm exec playwright test --ui
 ```
 
 ### 慢动作模式
@@ -157,9 +151,9 @@ export function getOptimizedConfig() {
 
 ## 验证清单
 
-- [ ] 没有使用 `waitForTimeout()`
+- [ ] 没有使用 `waitForTimeout()`（唯一例外：确认某件事**没有**发生的宽限等待，须在旁边注释说明，见 `draft-restore.spec.ts`）
 - [ ] 每个测试有独立的初始状态
-- [ ] 使用适当的超时值（不超过60s）
+- [ ] 使用适当的超时值（`TIMEOUTS` 常量；单个测试上限 120s）
 - [ ] 重试次数设置为0
 - [ ] 使用确定性等待函数
 - [ ] 测试能够在连续运行10次时全部通过

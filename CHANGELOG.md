@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Internal
 
+- 依赖安全（仅构建 / 测试工具，安装包内容不变）：`pnpm.overrides` 新增 `tar@<8.1.5` → `^8.1.5`、`ws@>=8.0.0 <8.23.1` → `^8.23.1`，修复 12-02 之后公布的 tar 7.x 一批高危公告（如 [GHSA-mhqm-9wj8-w7r4](https://github.com/advisories/GHSA-mhqm-9wj8-w7r4)，经 `electron-builder` / `app-builder-lib` / `@electron/rebuild` → `node-gyp` 引入）和 ws [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)（经 `jsdom` 引入）；此前 `audit:security` 因 41 个 high 失败。tar 8 是新 API：`node-gyp` 12.4.0 下载 Electron 头文件时把 `tar.extract()` 当可写流用，会报 `extract needs input or file`，因此用 `pnpm patch`（`patches/node-gyp@12.4.0.patch`）改为 `tar.extract({ input })`，解出的 125 个头文件与 tar 7 完全一致。上游放开 tar 8 后删除 override 和补丁（[#204](https://github.com/Jackela/ClarityOKR/issues/204)）。
 - Installer: `scripts/stage-app.mjs` now pins every production package to the exact version in `pnpm-lock.yaml`: direct deps as exact versions in the staged `package.json`, transitive ones via npm `overrides`. Before, `npm install --omit=dev` ignored the lockfile and took the newest in-range versions on the day of the build. If a package resolves to two versions, staging fails instead of silently floating. The .deb `app.asar` contents are identical apart from the staged `package.json` (T-25).
 - 依赖 minor / patch 全量更新（T-25）：Electron 45.4.1 → 45.5.0（Chromium 156.0.8078.100 → 156.0.8078.109，内置 Node 仍为 24.22.3）、`lru-cache` `^11.2.7` → `^11.5.4`（锁定 11.5.3 → 11.5.4）、`nock` 15.0.6 → 15.0.7（仅集成测试，带上 `@mswjs/interceptors` 0.45.12 → 0.45.14）；`.nvmrc` 24.19.0 → 24.23.0（Node 24 最新 patch；CI / 发布的 `NODE_VERSION: '24'` 本就取最新 24.x，`engines` `>=24.0.0` 为下限不变）；`packageManager` pnpm 9.0.0 → 9.15.9（CI 安装的 `pnpm@9` 即 9.15.9；本地需 pnpm ≥ 9.15.9，否则 pnpm 报 `ERR_PNPM_BAD_PM_VERSION`）。`.github/dependabot.yml`：新增忽略 `typescript` 主版本（TypeScript 7 不提供 JS 编译器 API，Angular 22.3 / typescript-eslint 8.74 不支持，[#235](https://github.com/Jackela/ClarityOKR/pull/235) 失败，跟踪 [#236](https://github.com/Jackela/ClarityOKR/issues/236)）。Angular 已是最新 22.3.0；`@types/node` 24.x 已是最新 24.19.4（26 按既有策略不升，须与运行时 Node 24 一致）。E2E 254 张截图与 main 逐像素相同；`.deb` 的 `app.asar` 文件清单相同，内容只有 `package.json` 中 `lru-cache` 的版本范围不同（安装包里的 lru-cache 本来就是 11.5.4）。
 - 仅 E2E（[#200](https://github.com/Jackela/ClarityOKR/issues/200)）：新增 `tests/e2e/specs/closed-loop/shell-recall-no-tray.spec.ts`，在真实 Electron 主进程上覆盖原本只在真机清单里的两项：`activate`（macOS 点 Dock 图标时 Electron 发出的事件）把隐藏的便签叫回；N15（无托盘 + 最后一个可见窗口）——经 `__clarityokrE2E.dropTray()` 去掉托盘、隐藏主窗口后，便签「隐藏」按钮的 aria-label / 提示改为「退出 ClarityOKR（没有托盘图标，隐藏后无法唤回）」，没有未保存内容时直接退出，有未保存复盘时先弹退出确认（「继续编辑」不退出、「放弃并退出」退出）。不截图，产品代码未改。
@@ -37,6 +38,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 仅主进程内部重构（T-26 PR-G4）：`windows/clarification-ipc-router.ts` 的 `ClarificationIpcRouter.registerHandlers`（117 行）拆为每个通道一个处理函数工厂（`clarificationPrompt` / `clarificationRespond` / `llmNextQuestion` / `llmGenerateDraft` / `okrUpdate` / `stickyReopen` / `okrLatest` / `okrGenerate`，最长 34 行），依赖仍在注册时取用，处理函数代码逐字不变，注册的通道、顺序及 `handle` / `on` 方式不变；新增单元测试锁定注册顺序、注册时绑定依赖以及新旧载荷格式的报错（重构前后均通过）。行为未改。
 - 仅渲染进程内部重构（T-26 PR-G3）：主窗口「恢复草稿」的 `AppComponent.applyDraft`（103 行、圈复杂度 31）拆出纯提取的 `switchToDraftOkr`（先切换到草稿所属 OKR）、`restoreWizardDraft`（目标与向导步骤）、`restoreIntentField`（回滚时还原目标输入框及其校验状态）、模块级 `noteRowsOfShownOkr`、`focusSoon`，`applyDraft` 降到 48 行、复杂度 20；执行顺序与每段代码逐字不变。行为与界面未改（截图逐像素对比一致）。
 - 仅渲染进程内部重构（T-26 PR-G2）：澄清向导的 `reduceClarificationState`（`switch`，圈复杂度 27）改为「每个 action 一个纯函数」的映射表 `ACTION_REDUCERS`，各分支代码逐字搬出，入口函数复杂度降为 2（最高的 `restore` 为 9）；未知 action 类型仍原样返回当前状态（用 `Object.hasOwn` 判断，`toString` / `__proto__` 等也不会误命中）。新增组件测试覆盖未知 action 与直通型 action（重构前后均通过）。行为未改。
+- 仅开发脚本（T-27）：根目录 `pnpm dev` 原先指向不存在的 `@clarityokr/desktop` 包，执行后只提示「No projects matched」什么也不做；现改为先 `pnpm run build`、确保 better-sqlite3 为 Electron 编译（`native:electron`），再在 `app/main` 用 `electron --inspect=5858 .` 启动桌面应用（界面为生产构建，与安装包一致）。产品代码未改。
+- 仅文档（T-27）：CI / 开发 / 发布文档与当前代码对齐。五份重叠的 CI 文档（`ci-architecture` / `ci-cd-architecture` / `ci-performance-optimization` / `ci-simulation` / `ci-validation-checklist`）与 `testing-ci-scripts` 合并为 `docs/ci.md`，`troubleshooting-guide.md` 并入 `docs/troubleshooting.md`（删除早已不存在的 JSON 文件存储内容，改为 SQLite 数据库、`backups/`、`main.log` 的实际位置）；`docs/releases/clarify-okr-desktop.md` 改写为 `docs/release.md`，描述当前 Release 工作流（tag 推送、`workflow_dispatch` 的 `tag` / `upload` / `ref` dry run、Attach、`SHA256SUMS.txt` 及校验方法、签名 secrets），删除不存在的 `dist:*` 脚本与自动更新内容；`GIT_HOOKS.md` 按 `scripts/setup-hooks.sh` 实际的 6 项检查重写；`build-troubleshooting.md`、`CONTRIBUTING.md`、`tests/e2e/E2E_BEST_PRACTICES.md` 去掉不存在的脚本（`act-run-clarify-okr-e2e.ps1`、`check-env.sh`）、错误的 Node 版本与仓库地址；`CHANGELOG.md` 去掉两处多余空行使其通过 Prettier（历史条目未改）；`docs/release.md` 的校验 / 未签名说明与 `docs/troubleshooting.md` 的用户部分经文字润色（命令、路径与链接不变）。代码未改。
+- 仅文档（T-27）：README 与面向用户 / 开发者的入门文档与当前代码对齐。README 重写：开头说明、下载与未签名提示、SHA-256 校验入口、AI 服务配置（目前只读环境变量 `LLM_API_KEY` 等，没有设置界面，应用不保存密钥——原文「API key 加密存入系统钥匙串」「在 `app/main/.env` 配置」均已不成立）、功能（含导入 / 备份、提醒、草稿恢复、主题）、数据位置、已知限制、开发命令与文档索引；删除指向不存在的 `clarify-okr.yml` 的徽章、过时的版本（Angular 20 / TypeScript 5.9）、占位截图、`data/` 目录与热重载等说法。`quickstart.md` 改写为开发者入门（Node 24、`pnpm dev` 实际行为、目录说明、测试命令），删除不存在的首次运行配置界面、`package:dev`、`app/main/.env`、`data/` 等内容。`MANUAL_TEST_CHECKLIST.md` 顶部标注为 2026-03 的历史记录，正文不改。`SECURITY.md` 补上私密报告入口与审计 / 密钥说明，并写明窗口启用 Chromium 沙箱、页面有严格的内容安全策略（CSP）。README 与 SECURITY 的用户文字经润色（命令、路径与链接不变）。代码未改。
+- 文档：重写 docs/architecture.md 与组件 README 以对齐现有代码；合并两份澄清状态机文档；更新 contracts 的 clarify-to-okr 说明；删除已失效的持久化/状态迁移/维护记录文档；为历史规格与计划加注说明。
 
 ## [0.3.8] - 2026-11-24
 
@@ -75,7 +80,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Windows / Linux 上无法创建托盘图标时，关闭或隐藏最后一个可见窗口会直接退出应用（按钮提示里有说明）
 - macOS 安装包未签名
 
-
 ## [0.3.7] - 2026-11-21
 
 ### Changed
@@ -101,7 +105,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Electron 45 安装包：Linux AppImage 已在 Xvfb 下启动冒烟（主窗口加载、数据库建立）；Windows / macOS 安装后首次启动未实测（跟踪 #45）
 - Windows / Linux 上无法创建托盘图标时，关闭或隐藏最后一个可见窗口会直接退出应用（按钮提示里有说明）
 - macOS 安装包未签名
-
 
 ## [0.3.6] - 2026-11-21
 
@@ -134,7 +137,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Windows 注销 / 关机时保存草稿并在下次启动提供恢复（#110，跟踪 #45）
 - Windows / Linux 上无法创建托盘图标时，关闭或隐藏最后一个可见窗口会直接退出应用（按钮提示里有说明）
 - macOS 安装包未签名
-
 
 ## [0.3.5] - 2026-11-16
 
