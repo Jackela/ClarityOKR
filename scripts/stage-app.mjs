@@ -5,6 +5,10 @@
 //   build/app/app/main/dist/**        main process (same relative layout as in the repo, so the
 //   build/app/app/renderer/dist/**    renderer path in main.ts, ../../renderer/dist, still works)
 //   build/app/node_modules/**         npm install --omit=dev, plus @clarityokr/contracts (built)
+// T-25: npm does not read pnpm-lock.yaml, so the staged package.json pins every production
+// package (direct and transitive) to the exact version pnpm resolved: direct deps as exact
+// versions, the rest through npm `overrides`. The installer then ships what the lockfile says,
+// not whatever is newest in range on the day of the build.
 // electron-builder then rebuilds better-sqlite3 for Electron (npmRebuild).
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -42,6 +46,45 @@ const dependencies = Object.fromEntries(
 );
 dependencies['@clarityokr/contracts'] = `file:./${contractsTarball}`;
 
+// Resolved production tree of app/main (contracts' own deps are among them) from the installed,
+// lockfile-frozen workspace. electron is skipped: the runtime provides it.
+const list = spawnSync(
+  'pnpm',
+  ['list', '--filter', '@clarityokr/main', '--prod', '--depth', 'Infinity', '--json'],
+  { cwd: ROOT, encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024 },
+);
+if (list.status !== 0) {
+  console.error(`[stage-app] pnpm list failed\n${list.stderr}`);
+  process.exit(list.status ?? 1);
+}
+const resolved = new Map();
+const collect = (deps) => {
+  for (const [name, info] of Object.entries(deps ?? {})) {
+    if (name === 'electron' || name.startsWith('@clarityokr/')) continue;
+    if (!resolved.has(name)) resolved.set(name, new Set());
+    resolved.get(name).add(info.version);
+    collect(info.dependencies);
+  }
+};
+collect(JSON.parse(list.stdout)[0]?.dependencies);
+const overrides = {};
+for (const [name, versions] of resolved) {
+  if (versions.size !== 1) {
+    // A flat npm override cannot pin two versions of one package; fail instead of floating.
+    console.error(`[stage-app] ${name} resolves to several versions (${[...versions].join(', ')}); pin it by hand`);
+    process.exit(1);
+  }
+  const [version] = versions;
+  if (name in dependencies) dependencies[name] = version;
+  else overrides[name] = version;
+}
+for (const name of Object.keys(dependencies)) {
+  if (name !== '@clarityokr/contracts' && !resolved.has(name)) {
+    console.error(`[stage-app] ${name} is not in the resolved production tree`);
+    process.exit(1);
+  }
+}
+
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 writeFileSync(
@@ -57,6 +100,7 @@ writeFileSync(
       type: 'module',
       main: 'app/main/dist/main.js',
       dependencies,
+      overrides,
       devDependencies: { electron: electronVersion },
     },
     null,
