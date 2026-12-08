@@ -1,464 +1,126 @@
-# ClarityOKR Architecture
+# Architecture
 
-## System Overview
+How ClarityOKR is put together today. Paths are relative to the repository root.
 
-ClarityOKR is an Electron desktop application that transforms fuzzy intent into structured OKRs through an AI-guided clarification flow.
+- Build and CI: [ci.md](./ci.md).
+- Releases: [release.md](./release.md).
+- The clarification wizard's state machine: [clarification-state-machine.md](./clarification-state-machine.md).
+
+## Overview
+
+ClarityOKR is an Electron app with two kinds of renderer windows and one main process. A shared contracts package defines every IPC message.
 
 ```mermaid
 graph TB
-    subgraph "Main Process (Node.js)"
-        MC[Main Entry<br/>main.ts]
-        CC[ClarificationController]
-        SWM[StickyWindowManager]
-        OAS[OkrAgentService]
-        SR[SessionRepository]
-        OR[OkrRepository]
-        ALW[ActionLogWriter]
-    end
+  subgraph Main["Main process (app/main, Node ESM)"]
+    M[main.ts<br/>startup · windows · wiring]
+    ST[startup/<br/>db path · safe open · legacy notice]
+    LC[lifecycle/<br/>tray · menu · quit gate · exit · restart]
+    IPC[ipc/ + windows/clarification-ipc-router<br/>IPC handlers]
+    CL[clarification/<br/>sessions · prompts · drafts]
+    AG[services/okr-agent<br/>LLM client · cache · circuit breaker]
+    OS[persistence/okr-store<br/>OKRs · KRs · progress · reviews]
+    EX[export/ · import/ · regenerate/ · reminders/ · drafts/]
+    DB[(SQLite<br/>clarityokr.db)]
+    LOG[[logs/main.log]]
+  end
+  subgraph Renderer["Renderer (app/renderer, Angular 22)"]
+    MW[Main window<br/>app.component + clarification wizard]
+    SW[Sticky window<br/>?view=sticky: note · review · history]
+  end
+  C[[packages/contracts<br/>Zod schemas · IPC channel names]]
+  LLM[(OpenAI Responses API<br/>LLM_BASE_URL/v1/responses)]
 
-    subgraph "Renderer Process (Angular)"
-        CW[ClarificationWizard]
-        CS[ClarificationStore]
-        OSN[OkrStickyNote]
-        LG[LLMGatewayService]
-        CO[ClarificationOrchestrator]
-    end
-
-    subgraph "Shared Contracts"
-        ZS[Zod Schemas<br/>@clarityokr/contracts]
-    end
-
-    subgraph "External Services"
-        LLM[LLM API<br/>OpenAI/Compatible]
-    end
-
-    subgraph "Persistence Layer"
-        FS[(File System<br/>data/)]
-    end
-
-    MC --> CC
-    MC --> SWM
-    CC --> OAS
-    CC --> SR
-    CC --> OR
-    CC --> ALW
-    OAS --> LLM
-
-    CW --> CS
-    CW --> LG
-    CS --> CO
-    OSN --> OAS
-
-    CC <-->|IPC| CW
-    SWM <-->|IPC| OSN
-
-    SR --> FS
-    OR --> FS
-    ALW --> FS
-
-    ZS -.->|validates| CC
-    ZS -.->|validates| CW
+  M --> ST --> DB
+  M --> LC
+  M --> IPC
+  IPC --> CL --> AG --> LLM
+  IPC --> OS --> DB
+  IPC --> EX --> OS
+  M --> LOG
+  MW <-->|preload: window.clarifyOkr| IPC
+  SW <-->|preload: window.clarifyOkr| IPC
+  C -.validates.- IPC
+  C -.types.- MW
+  C -.types.- SW
 ```
 
-## Process Architecture
-
-Electron follows a multi-process model with distinct responsibilities:
-
-### Main Process (Node.js)
-
-- **Entry Point**: `app/main/src/main.ts`
-- **Responsibilities**:
-  - Window lifecycle management
-  - IPC handler registration
-  - File system operations
-  - LLM API communication
-  - Native OS integration
-
-### Renderer Process (Angular)
-
-- **Entry Point**: `app/renderer/src/main.ts`
-- **Responsibilities**:
-  - UI rendering
-  - User interaction handling
-  - State management (ComponentStore)
-  - IPC communication to main process
-
-### Communication Pattern
-
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant R as Renderer (Angular)
-    participant M as Main Process
-    participant L as LLM API
-    participant F as File System
-
-    U->>R: Enter intent
-    R->>M: IPC: CLARIFICATION_PROMPT
-    M->>L: Generate question
-    L-->>M: Question + options
-    M->>F: Save session
-    M-->>R: IPC: Prompt response
-    R->>U: Display options
-    U->>R: Select option
-    R->>M: IPC: CLARIFICATION_RESPOND
-    M->>F: Update session
-```
-
-## Data Flow
-
-### Clarification Flow
-
-```mermaid
-stateDiagram-v2
-    [*] --> IntentInput: User starts
-    IntentInput --> Collecting: Submit intent
-    Collecting --> Collecting: Select option
-    Collecting --> Generating: Request OKR
-    Generating --> Completed: OKR created
-    Completed --> [*]: Close/Sticky
-```
-
-### Persistence Flow
-
-```mermaid
-flowchart LR
-    subgraph Write Path
-        A[Session/Okr Data] --> B[Zod Validation]
-        B --> C[JSON Serialization]
-        C --> D[File Write]
-    end
-
-    subgraph Read Path
-        E[File Read] --> F[JSON Parse]
-        F --> G[Zod Validation]
-        G --> H[Typed Object]
-    end
-
-    D --> I[(data/*.json)]
-    I --> E
-```
-
-## Technology Stack
-
-| Layer           | Technology                | Purpose                       |
-| --------------- | ------------------------- | ----------------------------- |
-| Runtime         | Node.js 20.x, Electron 30 | Desktop app runtime           |
-| Frontend        | Angular 17, RxJS 7        | UI framework                  |
-| State           | @ngrx/component-store     | Lightweight state management  |
-| Validation      | Zod                       | Runtime type validation       |
-| Testing         | Jest, Playwright          | Unit + E2E testing            |
-| Build           | esbuild, Angular CLI      | Bundling and compilation      |
-| Package Manager | pnpm 9                    | Monorepo workspace management |
-
-## File Structure
-
-```
-app/
-├── main/                     # Electron main process
-│   src/
-│   ├── main.ts              # Entry point
-│   ├── bootstrap/           # IPC channel definitions
-│   ├── persistence/         # Data storage layer
-│   │   ├── session-repository.ts
-│   │   ├── okr-repository.ts
-│   │   ├── action-log-writer.ts
-│   │   └── utils.ts         # Shared persistence utilities
-│   ├── services/            # Business logic
-│   │   └── okr-agent.service.ts
-│   └── windows/             # Window controllers
-│       ├── clarification-controller.ts
-│       └── sticky-window-manager.ts
-│
-├── renderer/                # Angular renderer
-│   src/
-│   ├── app/
-│   │   ├── clarification/   # Clarification flow
-│   │   │   ├── components/
-│   │   │   └── services/
-│   │   └── okr-sticky/      # Sticky note window
-│   └── main.ts
-│
-packages/
-└── contracts/               # Shared TypeScript + Zod
-    └── src/
-        └── index.ts
-
-tests/
-├── unit/                    # Unit tests
-├── component/               # Angular component tests
-├── integration/             # Integration tests
-├── e2e/                     # Playwright E2E
-└── performance/             # Performance benchmarks
-
-data/                        # Runtime storage (gitignored)
-├── session.json
-├── okr/
-└── action-log.ndjson
-```
-
-## Key Design Decisions
-
-### 1. Monorepo with Shared Contracts
-
-**Decision**: Use a single `@clarityokr/contracts` package for all type definitions.
-
-**Rationale**:
-
-- Single source of truth for IPC contracts
-- Zod schemas provide runtime validation
-- Eliminates type drift between processes
-
-### 2. File-Based Persistence
-
-**Decision**: Use JSON files for session and OKR storage instead of a database.
-
-**Rationale**:
-
-- Simple deployment (no database setup)
-- Human-readable for debugging
-- Sufficient for single-user desktop app
-
-### 3. IPC Communication Pattern
-
-**Decision**: Use typed IPC channels with Zod validation on both ends.
-
-**Rationale**:
-
-- Type safety across process boundary
-- Fail-fast on invalid payloads
-- Clear contract documentation
-
-### 4. Component Store for State
-
-**Decision**: Use `@ngrx/component-store` instead of full NgRx.
-
-**Rationale**:
-
-- Lighter weight for small state needs
-- Local component state management
-- RxJS-based, fits Angular patterns
-
-### 5. E2E Testing with Mock LLM
-
-**Decision**: Mock LLM responses via local HTTP server in E2E tests.
-
-**Rationale**:
-
-- Deterministic, repeatable tests
-- No external API dependencies
-- Fast test execution
-
-## IPC Channels
-
-| Channel                 | Direction       | Purpose                           |
-| ----------------------- | --------------- | --------------------------------- |
-| `CLARIFICATION_PROMPT`  | Renderer → Main | Request next clarification prompt |
-| `CLARIFICATION_RESPOND` | Renderer → Main | Submit user's option selection    |
-| `OKR_GENERATE`          | Renderer → Main | Generate final OKR document       |
-| `LLM_NEXT_QUESTION`     | Renderer → Main | Get next LLM-generated question   |
-| `LLM_GENERATE_DRAFT`    | Renderer → Main | Generate OKR draft from context   |
-| `OKR_LATEST`            | Renderer → Main | Fetch most recent OKR             |
-| `STICKY_REOPEN`         | Renderer → Main | Reopen sticky note window         |
-
-## Error Handling Strategy
-
-1. **Validation Layer**: Zod schemas reject malformed data at boundaries
-2. **IPC Error Propagation**: Main process errors serialize to renderer
-3. **User Feedback**: Error UI with retry options for recoverable failures
-4. **Logging**: Action log records all significant events for debugging
-## Architecture Decision Records (ADR)
-
-This section documents significant architectural decisions and their rationale. Each record follows the format: Context, Decision, Consequences.
-
-### ADR-001: Electron for Desktop Platform
-
-**Status**: Accepted
-**Date**: 2024-Q1
-
-#### Context
-We needed a cross-platform desktop application that could:
-
-- Run on macOS, Windows, and Linux
-- Access native OS features (keychain, always-on-top windows)
-- Support offline operation with local data storage
-- Integrate with modern web UI frameworks
-
-#### Decision
-Use Electron 30 as the desktop framework.
-
-#### Consequences
-**Positive**:
-
-- Single codebase for all platforms
-- Access to Node.js ecosystem
-- Native OS integration via Electron APIs
-- Well-documented, mature framework
-
-**Negative**:
-
-- Larger bundle size compared to native apps
-- Higher memory usage
-- Requires bundling Chromium
-
----
-
-### ADR-002: Angular 17 with Standalone Components
-
-**Status**: Accepted
-**Date**: 2024-Q1
-
-#### Context
-We needed a modern, maintainable frontend framework with:
-- Strong TypeScript support
-- Component-based architecture
-- Reactive state management
-- Long-term support
-
-#### Decision
-Use Angular 17 with standalone components (no NgModules).
-
-#### Consequences
-**Positive**:
-
-- Strict TypeScript enforcement
-- Signals for fine-grained reactivity
-- Simpler component structure without NgModules
-- Excellent developer tooling
-
-**Negative**:
-
-- Learning curve for developers new to Angular
-- Opinionated framework structure
-
----
-
-### ADR-003: SQLite for Local Persistence
-
-**Status**: Accepted
-**Date**: 2024-Q1
-
-#### Context
-We needed local data persistence that:
-- Works offline
-- Supports structured queries
-- Is reliable and well-tested
-- Requires no external setup
-
-#### Decision
-Use SQLite with better-sqlite3 for synchronous, reliable database operations.
-
-#### Consequences
-**Positive**:
-
-- Zero configuration required
-- ACID compliance
-- Fast, local queries
-- File-based (easy backup/restore)
-
-**Negative**:
-
-- Single-user limitation (acceptable for desktop app)
-- Requires native module compilation
-
----
-
-### ADR-004: State Machine for Session Management
-
-**Status**: Accepted
-**Date**: 2024-Q2
-
-#### Context
-The clarification flow requires complex state management with:
-- Multiple states (idle, collecting, generating, completed)
-- Valid state transitions
-- Error handling and recovery
-- Persistence across app restarts
-
-#### Decision
-Implement a finite state machine for clarification session management.
-
-#### Consequences
-**Positive**:
-
-- Explicit, verifiable state transitions
-- Easy to test and debug
-- Prevents invalid state changes
-- Self-documenting code
-
-**Negative**:
-
-- Initial learning curve for state machine pattern
-- More boilerplate than simple flags
-
----
-
-### ADR-005: Zod for Runtime Validation
-
-**Status**: Accepted
-**Date**: 2024-Q1
-
-#### Context
-We needed runtime validation for:
-- IPC message contracts
-- Data persistence
-- External API responses
-- Configuration files
-
-#### Decision
-Use Zod for runtime type validation and schema definition.
-
-#### Consequences
-**Positive**:
-
-- TypeScript inference from schemas
-- Excellent error messages
-- Composable schemas
-- Works at all boundaries (IPC, persistence, API)
-
-**Negative**:
-
-- Additional runtime overhead (minimal)
-- Schema definition maintenance
-
----
-
-### ADR-006: Monorepo with pnpm Workspaces
-
-**Status**: Accepted
-**Date**: 2024-Q1
-
-#### Context
-We needed to organize code across:
-- Main process (Node.js/Electron)
-- Renderer process (Angular)
-- Shared contracts (TypeScript/Zod)
-- Multiple test suites
-
-#### Decision
-Use pnpm workspaces in a monorepo structure.
-
-#### Consequences
-**Positive**:
-
-- Shared dependencies reduce duplication
-- Atomic changes across packages
-- Simplified CI/CD
-- Clear package boundaries
-
-**Negative**:
-
-- Initial setup complexity
-- Requires understanding of workspace protocols
-
----
-
-## Related Documentation
-
-| Document | Purpose |
-| -------- | ------- |
-| [README.md](../README.md) | Project overview and quick start |
-| [quickstart.md](../quickstart.md) | Development setup guide |
-| [ci-simulation.md](./ci-simulation.md) | Local CI testing |
-| [troubleshooting.md](./troubleshooting.md) | Common issues and solutions |
-
+## Main process (`app/main/src`)
+
+| Area              | Files                                                                                                             | Responsibility                                                                                                                                                                                                                                    |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entry             | `main.ts`                                                                                                         | Single-instance lock, main window, tray, menu, wiring of all services, renderer protocol                                                                                                                                                          |
+| Startup           | `startup/db-path.ts`, `open-database.ts`, `storage-state.ts`, `legacy-notice.ts`, `closed-loop.ts`                | Database path (`<userData>/clarityokr.db`; E2E may pin it). Open without ever throwing: move legacy or corrupt files to `backups/`, then fall back to `clarityokr-fresh.db` and finally to `:memory:`. Tell the renderer about storage problems   |
+| Lifecycle         | `lifecycle/tray-and-menu.ts`, `quit-gate.ts`, `exit-coordinator.ts`, `restart-service.ts`                         | Hide vs quit. Ask before quitting with unsaved edits. Outside quits (Dock, logout). Restart                                                                                                                                                       |
+| IPC               | `ipc/closed-loop-handlers.ts`, `ipc/app-window-handlers.ts`, `windows/clarification-ipc-router.ts`                | Register handlers. Every request is validated against the contracts schemas. Closed-loop channels answer with an `IpcResult` (`INVALID_REQUEST` / `NOT_FOUND` / `INTERNAL` on failure). Clarification channels reject the invoke on invalid input |
+| Windows           | `windows/clarification-controller.ts`, `windows/sticky-window-manager.ts`, `windows/renderer-protocol.ts`         | Wire the clarification flow. Sticky window (always on top by default). Serve `index.html` with a per-load CSP style nonce                                                                                                                         |
+| Clarification     | `clarification/*`                                                                                                 | Sessions (`collecting → ready → completed`), prompt / response / draft handlers, session persistence                                                                                                                                              |
+| LLM               | `services/okr-agent.service.ts`, `llm-cache.service.ts`, `llm-circuit-breaker.service.ts`, `config/app-config.ts` | Calls `POST <LLM_BASE_URL>/v1/responses`. LRU cache, circuit breaker (opossum). Settings from `LLM_*` environment variables                                                                                                                       |
+| OKR store         | `persistence/okr-store/*`                                                                                         | SQLite schema and repository for OKRs, KRs, progress entries, reviews, imports, legacy-database detection                                                                                                                                         |
+| Other persistence | `persistence/connection-manager.ts`, `sqlite-session-repository.ts`, `sqlite-action-log-writer.ts`                | Connection (WAL, foreign keys), clarification sessions, action log                                                                                                                                                                                |
+| Features          | `export/`, `import/`, `regenerate/`, `reminders/`, `drafts/`                                                      | Markdown / JSON export and backup. Single-OKR and backup import. KR regeneration. In-app reminders. Wizard / edit drafts saved on logout or shutdown                                                                                              |
+| Logging           | `core/logger.ts`, `core/local-log-file.ts`                                                                        | Console logger. `<logs>/main.log`, one line per entry                                                                                                                                                                                             |
+| Preload           | `bootstrap/preload.ts` → `dist/bootstrap/preload.cjs`                                                             | Sandboxed preload (esbuild bundle) that exposes `window.clarifyOkr`                                                                                                                                                                               |
+
+Windows run with `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true` and `webSecurity: true`. The renderer can reach the main process only through the preload API.
+
+## Renderer (`app/renderer/src/app`)
+
+- **One Angular app, two windows.**
+  - The main window (`app.component`) holds the clarification wizard, reminders, storage notices and draft restore.
+  - The sticky window loads the same `index.html` with `?view=sticky`. It shows the note, review and history tabs (`closed-loop/sticky-shell`).
+- **Clarification wizard:** `clarification/`.
+  - `ClarificationStateMachine` service, a reducer with validated transitions, effects, selectors, and an IPC gateway to the main process.
+  - See [clarification-state-machine.md](./clarification-state-machine.md).
+- **Closed loop:** `closed-loop/`. KR rows and progress, progress history, review tab, history tab, text editing, regenerate, export, import, backup, reminders, exit confirmation and unsaved / draft reporting.
+- **Note components:** `okr-sticky/`. The sticky note component and the regenerate UI.
+- **Shared components:** `shared/components/`, listed in its [README](../app/renderer/src/app/shared/components/README.md). Design tokens are in `styles/tokens.css`.
+- **State:** Angular signals in services and components. There is no NgRx or ComponentStore.
+- **Environments:**
+  - `ng build`, and everything that ships, uses `environment.prod.ts`: production, log level ERROR.
+  - `ng serve` uses `environment.ts`.
+  - `scripts/check-renderer-env.mjs` checks the shipped bundle.
+
+## Shared contracts (`packages/contracts/src`)
+
+- **`ipc-channels.ts`:** `IPC_CHANNELS`, every channel name (`clarityokr:<area>:<action>`).
+- **`closed-loop-ipc*`, `okr-model.ts`, `reminders.ts`, `session-draft.ts`, `workflow-state.ts`:** Zod schemas and types for requests, responses and the stored model.
+- **`errors/`, `validators/`, `retry.ts`, `import-issue-copy.ts`:** error shapes, validation helpers, and the user-facing wording for import problems.
+
+Main and renderer both import `@clarityokr/contracts`; the main process validates incoming payloads with these schemas. The package has its own coverage gate (98/95/100/100).
+
+## Data
+
+| What              | Where                                                                                         |
+| ----------------- | --------------------------------------------------------------------------------------------- |
+| Database          | `<userData>/clarityokr.db`, SQLite via better-sqlite3 (native module, unpacked from the asar) |
+| Retired databases | `<userData>/backups/`                                                                         |
+| Drafts            | `<userData>/drafts/`                                                                          |
+| Log               | `<logs>/main.log`                                                                             |
+
+`<userData>` is `ClarityOKR` for the installed app and `@clarityokr/main` for `pnpm dev`. Per-OS paths are in [troubleshooting.md](./troubleshooting.md#数据与日志在哪里).
+
+A database from before v0.2.0 (no schema version) is not migrated. It is moved to `backups/`, and the user is told once.
+
+## Testing layers
+
+| Layer         | Location                    | Runs                                                                              |
+| ------------- | --------------------------- | --------------------------------------------------------------------------------- |
+| Unit          | `tests/unit`                | Jest (Node), main and renderer logic with mocks                                   |
+| Component     | `app/renderer/**/*.test.ts` | Jest + jest-preset-angular                                                        |
+| Integration   | `tests/integration`         | Jest with real SQLite and real services, IPC handlers end to end                  |
+| E2E           | `tests/e2e/specs`           | Playwright driving Electron, with a local mock LLM server and a database per test |
+| Install smoke | `tests/e2e/install-smoke`   | The installed packages on Windows, macOS and Linux (CI only)                      |
+
+All layers except install smoke feed the merged coverage gate; see [ci.md](./ci.md#覆盖率门禁).
+
+## Key decisions
+
+These decisions still hold. Several earlier documents described designs that were later replaced: JSON files with atomic writes, ComponentStore, a parallel state graph. Those documents have been removed.
+
+1. **Electron + Angular, strict TypeScript, ESM only.** One codebase for Windows, macOS and Linux. The Angular app uses standalone components and signals.
+2. **SQLite for everything stored.** better-sqlite3, one file per user. On startup the database is opened defensively (fallbacks rather than a crash), and a file is moved aside only when there is positive evidence that it is unusable.
+3. **Contracts first.** Every IPC channel and payload is defined in `@clarityokr/contracts` and validated with Zod in the main process. The renderer has no direct Node access.
+4. **Finite state machines for the flows.** There is one for clarification sessions in the main process and one for the wizard in the renderer. Transitions are listed explicitly, and invalid ones are rejected.
+5. **The LLM behind a cache and a circuit breaker.** Answers are cached, and repeated failures open the breaker instead of hanging the UI. Tests use a local mock server, so there are no external calls in CI.
+6. **pnpm workspace monorepo.** `app/main`, `app/renderer`, `packages/contracts` and the three test packages, with one lockfile.
