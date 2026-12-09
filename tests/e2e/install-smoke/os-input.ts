@@ -75,6 +75,15 @@ async function retry<T>(what: string, step: () => T, tries = 30, everyMs = 500):
   throw new Error(what + ': ' + String(last) + ' (Dock UI elements: ' + dock + ')');
 }
 
+/**
+ * Whether the Dock exposes its icons to UI scripting. On the arm64 image it does; on the Intel
+ * image (macos-26-intel) System Events sees no UI elements in the Dock at all (Install smoke run
+ * 48210340654), so the real Dock steps can only run on arm64.
+ */
+export function macDockScriptable(): boolean {
+  return Number(systemEvents('tell process "Dock" to count UI elements')) > 0;
+}
+
 const dockIcon = 'UI element "' + APP_NAME + '" of list 1';
 
 /** Clicks the app's icon in the Dock (macOS then sends the app activate / reopen). */

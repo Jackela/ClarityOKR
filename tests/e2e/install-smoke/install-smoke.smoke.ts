@@ -54,6 +54,7 @@ import { ClarificationPage } from '../page-objects';
 import {
   macClickDockIcon,
   macDockMenuQuit,
+  macDockScriptable,
   macPressCommandQ,
   macStatusItemCount,
   winClickTrayIcon,
@@ -524,12 +525,17 @@ async function checkShell(launched: Launched, mockUrl: string, shots: string): P
     // the status item in the menu bar, then a real click on the Dock icon
     facts.macStatusItems = macStatusItemCount();
     expect(facts.macStatusItems, 'the tray icon is in the macOS menu bar').toBe(1);
-    await hideStickyWindow(launched.app);
-    await expect.poll(() => stickyVisible(launched.app)).toBe(false);
-    await macClickDockIcon();
-    await expect
-      .poll(() => stickyVisible(launched.app), { message: 'a Dock click shows the sticky note' })
-      .toBe(true);
+    facts.dockScriptable = macDockScriptable();
+    // arm64 must have it; the Intel image's Dock has no UI elements (see macDockScriptable)
+    if (LABEL === 'mac-arm64') expect(facts.dockScriptable, 'Dock UI scripting').toBe(true);
+    if (facts.dockScriptable) {
+      await hideStickyWindow(launched.app);
+      await expect.poll(() => stickyVisible(launched.app)).toBe(false);
+      await macClickDockIcon();
+      await expect
+        .poll(() => stickyVisible(launched.app), { message: 'a Dock click shows the sticky note' })
+        .toBe(true);
+    }
   } else if (process.platform === 'win32') {
     // the icon in the notification area (or its hidden-icons flyout), then a real left click
     await hideStickyWindow(launched.app);
@@ -699,7 +705,10 @@ test('installed app: fresh profile → OKR, progress, review → quit → relaun
 
     // ---------- macOS: quit with a real ⌘Q, then with the Dock menu's Quit (#200) ----------
     if (process.platform === 'darwin') {
-      for (const via of ['command-q', 'dock-quit'] as const) {
+      const vias = macDockScriptable()
+        ? (['command-q', 'dock-quit'] as const)
+        : (['command-q'] as const);
+      for (const via of vias) {
         const run = await launch(mock.getUrl(), via);
         await using(run, join(shots, `${LABEL}-${via}-failure.png`), via, async () => {
           await expectShippedApp(run);
