@@ -59,7 +59,6 @@
     "sticky": {
       "generatedAt": "生成时间",
       "lastEditedAt": "最近编辑",
-      "hasManualEdits": "含手动修改",
       "addKeyResult": "添加关键结果",
       "editMode": {
         "objectiveLabel": "Objective",
@@ -71,8 +70,7 @@
     },
     "header": {
       "generated": "生成于",
-      "lastEdited": "最后编辑于",
-      "manualEdits": "含手动修改"
+      "lastEdited": "最后编辑于"
     },
     "actions": {
       "edit": "编辑",

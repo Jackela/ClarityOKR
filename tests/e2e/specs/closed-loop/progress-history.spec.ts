@@ -3,15 +3,11 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import type { MockResponseConfig } from '@clarityokr/contracts';
 
-import { test, expect, cleanupPersistenceFiles } from '../../fixtures';
+import { test, expect } from '../../fixtures';
 import { ClarificationPage, waitForStickyWindow } from '../../page-objects';
 import { forceClick, waitForElement } from '../../helpers/native-dom';
 import { runAxe } from '../../helpers/axe';
 import { setTheme } from '../../helpers/closed-loop';
-
-test.beforeEach(async () => {
-  await cleanupPersistenceFiles();
-});
 
 const SHOTS_DIR = process.env.IMPL_SHOTS_DIR;
 

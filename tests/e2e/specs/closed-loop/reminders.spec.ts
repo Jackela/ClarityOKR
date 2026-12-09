@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
 import { IPC_CHANNELS, quarterBanner } from '@clarityokr/contracts';
 
-import { test, expect, cleanupPersistenceFiles } from '../../fixtures';
+import { test, expect } from '../../fixtures';
 import { MAIN_DIST, ROOT, extraElectronArgs, getElectronEnv } from '../../helpers/build-check';
 import { getElectronLaunchOptions } from '../../helpers/electron-ci';
 import { fixMainContentSize } from '../../helpers/main-window-size';
@@ -23,10 +23,6 @@ const BEFORE_STALE = new Date(Date.parse(KR_CREATED) + SEVEN_DAYS - 60_000).toIS
 const AFTER_STALE = new Date(Date.parse(KR_CREATED) + SEVEN_DAYS + 60_000).toISOString();
 const Q4_ENDING = '2026-12-22T04:00:00.000Z'; // C = 2026-Q4 in its last 14 days
 const Q1_2027 = '2027-01-12T04:00:00.000Z'; // C = 2027-Q1: 2026-Q3 is two quarters back
-
-test.beforeEach(async () => {
-  await cleanupPersistenceFiles();
-});
 
 /** Runs SQL on the app's own E2E database from the main process. */
 async function sql(app: ElectronApplication, statements: string[]): Promise<void> {
@@ -466,13 +462,12 @@ test.describe('#54 in-app reminders (fake time)', () => {
     await expect(fresh.getByTestId('review-period')).toHaveText('2026-Q3');
     await expect(fresh.getByTestId('review-objective')).toBeFocused();
     expect(
-      await electronApp.evaluate(
-        () =>
-          (
-            globalThis as unknown as {
-              __clarityokrE2E?: { getTakeReviewCount?: () => number };
-            }
-          ).__clarityokrE2E?.getTakeReviewCount(),
+      await electronApp.evaluate(() =>
+        (
+          globalThis as unknown as {
+            __clarityokrE2E?: { getTakeReviewCount?: () => number };
+          }
+        ).__clarityokrE2E?.getTakeReviewCount(),
       ),
     ).toBe(1);
     const windows = await electronApp.evaluate(

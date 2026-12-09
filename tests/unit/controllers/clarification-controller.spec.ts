@@ -109,7 +109,6 @@ describe('ClarificationController', () => {
         sourceSessionId: 'session-1',
         generatedAt: new Date().toISOString(),
         lastEditedAt: null,
-        manualEdits: [],
       };
       mockOkrRepository.loadLatest.mockResolvedValue(mockOkr);
 
@@ -138,7 +137,6 @@ describe('ClarificationController', () => {
         sourceSessionId: 'session-1',
         generatedAt: new Date().toISOString(),
         lastEditedAt: null,
-        manualEdits: [],
       };
       mockOkrRepository.loadLatest.mockResolvedValue(mockOkr);
       mockStickyWindowManager.open.mockResolvedValue(undefined);

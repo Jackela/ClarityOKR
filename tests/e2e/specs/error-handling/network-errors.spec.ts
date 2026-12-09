@@ -1,8 +1,4 @@
-import {
-  workerTest as test,
-  expect,
-  cleanupPersistenceFiles,
-} from '../../fixtures/worker-fixtures';
+import { workerTest as test, expect } from '../../fixtures/worker-fixtures';
 import { ClarificationPage } from '../../page-objects';
 import {
   waitForElement,
@@ -10,10 +6,6 @@ import {
   forceClick,
   waitForText,
 } from '../../helpers/native-dom';
-
-test.beforeEach(async () => {
-  await cleanupPersistenceFiles();
-});
 
 // E2E测试2: 错误恢复测试 - 网络错误→重试→成功
 // Note: Error occurs after initial prompt, when requesting next question
