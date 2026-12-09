@@ -242,7 +242,7 @@ async function quit(launched: Launched, via: QuitVia): Promise<void> {
     via === 'command-q'
       ? (macPressCommandQ(), true)
       : via === 'dock-quit'
-        ? macDockMenuQuit().length > 0
+        ? (await macDockMenuQuit()).length > 0
         : via === 'external'
           ? await launched.app.evaluate(({ app }) => {
               // after this evaluate has answered: the quit ends the process
@@ -526,7 +526,7 @@ async function checkShell(launched: Launched, mockUrl: string, shots: string): P
     expect(facts.macStatusItems, 'the tray icon is in the macOS menu bar').toBe(1);
     await hideStickyWindow(launched.app);
     await expect.poll(() => stickyVisible(launched.app)).toBe(false);
-    macClickDockIcon();
+    await macClickDockIcon();
     await expect
       .poll(() => stickyVisible(launched.app), { message: 'a Dock click shows the sticky note' })
       .toBe(true);

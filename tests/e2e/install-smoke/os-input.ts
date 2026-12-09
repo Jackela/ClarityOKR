@@ -50,31 +50,53 @@ export function macStatusItemCount(): number {
   );
 }
 
+const sleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
+
+/**
+ * Retries a System Events step: the Dock and its menus appear a moment after the app starts or
+ * the menu is asked for (System Events then answers -1719 "Invalid index").
+ */
+async function retry<T>(what: string, step: () => T, tries = 30, everyMs = 500): Promise<T> {
+  let last: unknown;
+  for (let i = 0; i < tries; i++) {
+    try {
+      return step();
+    } catch (error) {
+      last = error;
+      await sleep(everyMs);
+    }
+  }
+  let dock: string;
+  try {
+    dock = systemEvents('tell process "Dock" to get {role, name} of every UI element');
+  } catch (error) {
+    dock = String(error);
+  }
+  throw new Error(what + ': ' + String(last) + ' (Dock UI elements: ' + dock + ')');
+}
+
+const dockIcon = 'UI element "' + APP_NAME + '" of list 1';
+
 /** Clicks the app's icon in the Dock (macOS then sends the app activate / reopen). */
-export function macClickDockIcon(): void {
-  systemEvents('tell process "Dock" to click UI element "' + APP_NAME + '" of list 1');
+export async function macClickDockIcon(): Promise<void> {
+  await retry('click the Dock icon', () =>
+    systemEvents('tell process "Dock" to click ' + dockIcon),
+  );
 }
 
 /** Opens the Dock icon's menu and clicks its Quit item; returns the menu's item names. */
-export function macDockMenuQuit(): string[] {
-  systemEvents(
-    'tell process "Dock" to perform action "AXShowMenu" of UI element "' + APP_NAME + '" of list 1',
+export async function macDockMenuQuit(): Promise<string[]> {
+  await retry('open the Dock menu', () =>
+    systemEvents('tell process "Dock" to perform action "AXShowMenu" of ' + dockIcon),
   );
-  const items = systemEvents(
-    'tell process "Dock" to get name of every menu item of menu 1 of UI element "' +
-      APP_NAME +
-      '" of list 1',
-  ).split(', ');
-  const quit = items.find((name) => name === 'Quit' || name === '退出');
-  if (!quit) throw new Error('no Quit in the Dock menu: ' + items.join(' | '));
-  systemEvents(
-    'tell process "Dock" to click menu item "' +
-      quit +
-      '" of menu 1 of UI element "' +
-      APP_NAME +
-      '" of list 1',
+  const items = await retry('read the Dock menu', () =>
+    systemEvents('tell process "Dock" to get name of every menu item of menu 1 of ' + dockIcon),
   );
-  return items;
+  const names = items.split(', ');
+  const quit = names.find((name) => name === 'Quit' || name === '退出');
+  if (!quit) throw new Error('no Quit in the Dock menu: ' + names.join(' | '));
+  systemEvents('tell process "Dock" to click menu item "' + quit + '" of menu 1 of ' + dockIcon);
+  return names;
 }
 
 /** Brings the app to the front and presses ⌘Q on the keyboard. */

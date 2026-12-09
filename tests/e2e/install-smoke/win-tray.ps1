@@ -30,7 +30,8 @@ function Find-Icon($root) {
   if (-not $root) { return $null }
   foreach ($e in $root.FindAll($scope::Descendants, $all)) {
     $c = $e.Current
-    if ($c.ClassName -like 'SystemTray.*' -and $c.Name -like "$Name*") { return $e }
+    # the flyout's names can start with an invisible mark (e.g. U+200E), so match anywhere
+    if ($c.ClassName -like 'SystemTray.*' -and $c.Name -like "*$Name*") { return $e }
   }
   return $null
 }
