@@ -1,11 +1,6 @@
 import type { Page } from '@playwright/test';
 import { workerTest as test, expect } from '../../fixtures/worker-fixtures';
-import { cleanupPersistenceFiles } from '../../fixtures';
 import { waitForElement, waitForOkrSummary, forceClick } from '../../helpers/native-dom';
-
-test.beforeEach(async () => {
-  await cleanupPersistenceFiles();
-});
 
 async function waitForLoadingFinished(page: Page, timeout = 10000): Promise<void> {
   try {

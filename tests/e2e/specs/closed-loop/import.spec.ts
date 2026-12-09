@@ -5,17 +5,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
 
-import { test, expect, cleanupPersistenceFiles } from '../../fixtures';
+import { test, expect } from '../../fixtures';
 import { axe, invoke, openSticky, setTheme, shot } from '../../helpers/closed-loop';
 
 /**
  * #49 import (spec S1§8 + v3.1) against the real main process and SQLite: export → import
  * (conflict → copy) → same content, the error dialogs, the retry path and the screenshots.
  */
-
-test.beforeEach(async () => {
-  await cleanupPersistenceFiles();
-});
 
 async function stubDialogs(
   electronApp: ElectronApplication,

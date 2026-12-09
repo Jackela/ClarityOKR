@@ -1,9 +1,5 @@
 import { Inject, Injectable, type OnDestroy, signal, computed } from '@angular/core';
-import type {
-  GenerateOKRRequest,
-  OKRDocument,
-  OkrDetail,
-} from '@clarityokr/contracts';
+import type { GenerateOKRRequest, OKRDocument, OkrDetail } from '@clarityokr/contracts';
 import {
   BridgeUnavailableError,
   generateOKRRequestSchema,
@@ -42,7 +38,6 @@ export interface OkrStickyViewModel {
   /** ISO timestamp of last manual edit (null if never edited) */
   lastEditedAt: string | null;
   /** Whether the OKR has been manually edited since generation */
-  hasManualEdits: boolean;
 }
 
 /**
@@ -121,7 +116,6 @@ export class OkrStickyService implements OnDestroy {
       })),
       generatedAt: document.generatedAt,
       lastEditedAt: document.lastEditedAt ?? null,
-      hasManualEdits: document.manualEdits.length > 0,
     };
   }
 
@@ -193,7 +187,6 @@ export class OkrStickyService implements OnDestroy {
         sourceSessionId: objective.sourceSessionId ?? '',
         generatedAt: objective.createdAt,
         lastEditedAt: objective.updatedAt === objective.createdAt ? null : objective.updatedAt,
-        manualEdits: [],
       },
       { allowEmpty: true },
     );

@@ -36,7 +36,6 @@ describe('OkrStickyNoteComponent', () => {
     ],
     generatedAt: '2025-10-31T10:12:00.000Z',
     lastEditedAt: null,
-    hasManualEdits: false,
   };
 
   beforeEach(async () => {
@@ -127,7 +126,6 @@ describe('Sticky note DOM with actual edit store and gateway', () => {
       { id: 'second', statement: 'Second result' },
     ],
     generatedAt: time,
-    manualEdits: [],
   };
   let fixture: ComponentFixture<StickyInteractionHost>;
   let store: EditModeStore;
@@ -183,15 +181,6 @@ describe('Sticky note DOM with actual edit store and gateway', () => {
       ...original,
       objective,
       lastEditedAt: time,
-      manualEdits: [
-        {
-          id: 'edit',
-          fieldPath: 'objective',
-          previousValue: original.objective,
-          newValue: objective,
-          editedAt: time,
-        },
-      ],
     };
   }
 
@@ -419,7 +408,6 @@ describe('Sticky note DOM with actual edit store and gateway', () => {
     });
     expect(store.isEditing()).toBe(false);
     expect(element('sticky-objective').textContent).toBe('Edited objective');
-    expect(element('sticky-manual-edits').textContent).toContain('含手动修改');
     expect(note.error()).toBeNull();
   });
 

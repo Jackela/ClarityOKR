@@ -13,7 +13,6 @@ const document: OKRDocument = {
     { id: 'b', statement: 'Second result', successMetric: '90%' },
   ],
   generatedAt: time,
-  manualEdits: [],
 };
 const session = {
   id: 'session',
@@ -68,15 +67,6 @@ describe('Actual sticky service transport, projection and persistence ownership'
       ...document,
       objective: 'Server edited',
       lastEditedAt: time,
-      manualEdits: [
-        {
-          id: 'edit',
-          fieldPath: 'objective',
-          previousValue: 'Original objective',
-          newValue: 'Server edited',
-          editedAt: time,
-        },
-      ],
     };
     invoke.mockResolvedValueOnce(persisted);
     await service.saveEdits({ objective: 'Server edited', keyResults: document.keyResults });
@@ -87,7 +77,6 @@ describe('Actual sticky service transport, projection and persistence ownership'
     });
     expect(service.getCurrentViewModel()).toMatchObject({
       objective: 'Server edited',
-      hasManualEdits: true,
       lastEditedAt: time,
     });
     invoke.mockResolvedValueOnce(undefined);

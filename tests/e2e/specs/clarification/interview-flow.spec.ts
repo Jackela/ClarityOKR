@@ -1,11 +1,6 @@
 import { workerTest as test, expect } from '../../fixtures/worker-fixtures';
-import { cleanupPersistenceFiles } from '../../fixtures';
 import { waitForText, clickGenerateButton } from '../../helpers/native-dom';
 import type { MockResponseConfig } from '@clarityokr/contracts';
-
-test.beforeEach(async () => {
-  await cleanupPersistenceFiles();
-});
 
 test('completes interview and enables OKR generation', async ({ mainWindow, mockServer }) => {
   // Wait for app to fully load

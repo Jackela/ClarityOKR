@@ -434,7 +434,6 @@ describe('OkrStoreRepository (document view)', () => {
     sourceSessionId: sessionId,
     generatedAt: '2026-10-11T00:00:00.000Z',
     lastEditedAt: null,
-    manualEdits: [],
   });
 
   beforeEach(() => {
@@ -462,7 +461,6 @@ describe('OkrStoreRepository (document view)', () => {
         { id: 'k1', statement: 'First' },
         { id: 'k2', statement: 'Second' },
       ],
-      manualEdits: [],
     });
   });
 
