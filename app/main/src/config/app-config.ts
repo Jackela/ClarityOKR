@@ -28,11 +28,35 @@ export type AppConfig = z.infer<typeof appConfigSchema>;
 
 let configSingleton: AppConfig | null = null;
 
+/** #234: the key saved in the app (decrypted, main process only); null when none. */
+let storedApiKey: () => string | null = () => null;
+
+/**
+ * Registers where the in-app saved key comes from (see `LlmKeyStore`) and drops the cached
+ * configuration so the next call sees it.
+ */
+export function setStoredApiKeyProvider(provider: () => string | null): void {
+  storedApiKey = provider;
+  configSingleton = null;
+}
+
+/**
+ * The API key to use. Precedence (#234): a non-blank `LLM_API_KEY` environment variable
+ * first, so CI, development and existing setups behave as before; then the key saved in the app.
+ */
+function resolveApiKey(): string | undefined {
+  const fromEnv = process.env.LLM_API_KEY;
+  if (typeof fromEnv === 'string' && fromEnv.trim().length > 0) {
+    return fromEnv;
+  }
+  return storedApiKey() ?? fromEnv;
+}
+
 /**
  * Loads application configuration from environment variables.
  *
  * Environment variables:
- * - LLM_API_KEY (required)
+ * - LLM_API_KEY (required unless a key is saved in the app; when set it wins over the saved key)
  * - LLM_BASE_URL (default: https://api.openai.com)
  * - LLM_MODEL (default: gpt-4o-mini)
  * - LLM_TIMEOUT_MS (default: 5000)
@@ -43,7 +67,7 @@ let configSingleton: AppConfig | null = null;
 export function loadConfig(): AppConfig {
   const raw = {
     llm: {
-      apiKey: process.env.LLM_API_KEY,
+      apiKey: resolveApiKey(),
       baseUrl: process.env.LLM_BASE_URL,
       model: process.env.LLM_MODEL,
       timeoutMs: process.env.LLM_TIMEOUT_MS,

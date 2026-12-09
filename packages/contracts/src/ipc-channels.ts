@@ -64,6 +64,9 @@ export const ALLOWED_CHANNELS = [
   'clarityokr:reminders:take-review',
   'clarityokr:reminders:open-review',
   'clarityokr:reminders:review-ready',
+  'clarityokr:settings:llm-key:status',
+  'clarityokr:settings:llm-key:set',
+  'clarityokr:settings:llm-key:clear',
 ] as const;
 
 /**
@@ -178,6 +181,12 @@ export const IPC_CHANNELS = {
   WINDOW_SET_ALWAYS_ON_TOP: 'clarityokr:window:set-always-on-top',
   /** §3.7 regenerate all / the selected key results. `{ okrId, krIds? }` → `RegenerateKrsReply`. */
   OKR_REGENERATE_KRS: 'clarityokr:okr:regenerate-krs',
+  /** #234: `IpcResult<LlmKeyStatus>`; whether an LLM key is configured and where from. Payload: none. */
+  LLM_KEY_STATUS: 'clarityokr:settings:llm-key:status',
+  /** #234: save the key encrypted (`SetLlmKeyRequest`) → `IpcResult<LlmKeyStatus>`. The key is never sent back. */
+  LLM_KEY_SET: 'clarityokr:settings:llm-key:set',
+  /** #234: delete the saved key → `IpcResult<LlmKeyStatus>`. Payload: none. */
+  LLM_KEY_CLEAR: 'clarityokr:settings:llm-key:clear',
 } as const;
 
 /**

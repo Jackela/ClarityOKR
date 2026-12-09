@@ -20,7 +20,9 @@ export type ClosedLoopErrorCode =
   /** `export:reveal` was asked for a path the main process did not just return. */
   | 'PATH_NOT_ALLOWED'
   /** Anything unexpected. The message is generic: no paths, no raw error text. */
-  | 'INTERNAL';
+  | 'INTERNAL'
+  /** #234: the OS cannot encrypt (e.g. Linux without a keyring); nothing was saved. */
+  | 'ENCRYPTION_UNAVAILABLE';
 
 export type FieldReason =
   | 'missing'

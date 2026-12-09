@@ -52,6 +52,7 @@ import { ReviewHandoff, registerReviewHandoffHandlers } from './reminders/review
 import { openDatabaseSafely } from './startup/open-database.js';
 import { wireClosedLoop } from './startup/closed-loop.js';
 import { registerStorageStateHandler } from './startup/storage-state.js';
+import { wireLlmKey } from './startup/llm-key.js';
 import { registerAppWindowHandlers, UnsavedRegistry } from './ipc/app-window-handlers.js';
 import { LocalLogFile } from './core/local-log-file.js';
 import { registerDraftHandlers } from './drafts/draft-handlers.js';
@@ -129,6 +130,14 @@ if (openedDatabase.storageMode !== 'normal') {
 }
 registerLegacyNoticeHandlers(ipcMain, legacyNotice);
 registerStorageStateHandler(ipcMain, openedDatabase.storageMode);
+// #234: LLM key entered in the app, encrypted with safeStorage; LLM_API_KEY still wins.
+wireLlmKey({
+  ipcMain,
+  safeStorage: electron.safeStorage,
+  userDataDir: app.getPath('userData'),
+  platform: process.platform,
+  whenReady: () => app.whenReady(),
+});
 // #54: closed review banners live next to the database; in memory mode only for this run.
 const reminderSettings = new ReminderSettings(
   openedDatabase.storageMode === 'memory' ? null : path.dirname(dbPath),
@@ -158,10 +167,7 @@ const { restartService } = wireClosedLoop({
 });
 
 const okrAgentService = new OkrAgentService();
-const okrRegenerationService = new OkrRegenerationService(
-  sessionRepository,
-  okrAgentService,
-);
+const okrRegenerationService = new OkrRegenerationService(sessionRepository, okrAgentService);
 const krRegeneration = new KrRegenerationService({
   store: okrStore,
   turnsFor: (sessionId) => okrRegenerationService.turnsFor(sessionId),
