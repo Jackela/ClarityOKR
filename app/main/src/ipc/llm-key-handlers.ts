@@ -29,12 +29,12 @@ export function hasEnvKey(value: string | undefined): value is string {
 
 async function status(deps: LlmKeyHandlerDeps): Promise<LlmKeyStatus> {
   const { stored, storedUnreadable } = deps.store.storedState();
-  const source: LlmKeySource = hasEnvKey(deps.envKey()) ? 'env' : stored ? 'stored' : 'none';
+  const source: LlmKeySource | null = hasEnvKey(deps.envKey()) ? 'env' : stored ? 'app' : null;
+  // Exactly these four fields, built one by one: nothing else can leak into the reply.
   return {
-    configured: source !== 'none',
+    set: stored,
     source,
-    stored,
-    storedUnreadable,
+    decryptFailed: storedUnreadable,
     canStore: await deps.store.canEncrypt(),
   };
 }
@@ -77,6 +77,12 @@ export function registerLlmKeyHandlers(
         return ipcFail(
           'ENCRYPTION_UNAVAILABLE',
           'This system cannot encrypt the key; it was not saved',
+        );
+      }
+      if (outcome === 'stored-key-unreadable') {
+        return ipcFail(
+          'STORED_KEY_UNREADABLE',
+          'The saved key cannot be read; clear it before saving a new one',
         );
       }
       deps.onChanged();

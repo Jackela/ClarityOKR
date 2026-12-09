@@ -22,7 +22,8 @@ export type ClosedLoopErrorCode =
   /** Anything unexpected. The message is generic: no paths, no raw error text. */
   | 'INTERNAL'
   /** #234: the OS cannot encrypt (e.g. Linux without a keyring); nothing was saved. */
-  | 'ENCRYPTION_UNAVAILABLE';
+  | 'ENCRYPTION_UNAVAILABLE'
+  | 'STORED_KEY_UNREADABLE';
 
 export type FieldReason =
   | 'missing'

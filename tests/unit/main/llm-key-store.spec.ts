@@ -152,7 +152,11 @@ describe('LlmKeyStore (#234)', () => {
     expect(store.getKey()).toBeNull();
     expect(store.storedState()).toEqual({ stored: false, storedUnreadable: true });
     expect(file.remove).not.toHaveBeenCalled();
-    // Saving a new key fixes it.
+    // Saving is refused until the unreadable file is cleared (#234 C+E rule).
+    await expect(store.save(KEY)).resolves.toBe('stored-key-unreadable');
+    expect(file.write).not.toHaveBeenCalled();
+    store.clear();
+    expect(file.remove).toHaveBeenCalled();
     await store.save(KEY);
     expect(store.storedState()).toEqual({ stored: true, storedUnreadable: false });
   });

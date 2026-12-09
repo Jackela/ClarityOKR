@@ -33,7 +33,11 @@ export interface LlmKeyStoreDeps {
   platform: NodeJS.Platform;
 }
 
-export type SaveOutcome = 'saved' | 'encryption-unavailable';
+/**
+ * `stored-key-unreadable`: a saved key exists but cannot be read. Saving is refused so that the
+ * file is never overwritten silently; the user clears it first.
+ */
+export type SaveOutcome = 'saved' | 'encryption-unavailable' | 'stored-key-unreadable';
 
 /** Linux backends that do not really encrypt (`basic_text`) or are not known yet. */
 const LINUX_PLAINTEXT_BACKENDS = new Set(['basic_text', 'unknown']);
@@ -109,6 +113,9 @@ export class LlmKeyStore {
   async save(apiKey: string): Promise<SaveOutcome> {
     if (!(await this.canEncrypt())) {
       return 'encryption-unavailable';
+    }
+    if (this.unreadable) {
+      return 'stored-key-unreadable';
     }
     const blob = await this.deps.safeStorage.encryptStringAsync(apiKey);
     this.deps.file.write(blob);

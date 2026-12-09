@@ -1,31 +1,35 @@
 /**
  * In-app LLM API key (#234). The key is entered in the renderer, sent once to the main process
  * and stored there encrypted with Electron safeStorage. The renderer never gets it back: every
- * reply only says whether a key is configured and where it comes from.
+ * reply only says whether a key is saved, where the key in use comes from, and whether the saved one is unreadable.
  */
 import { ipcFail, type Parsed } from './closed-loop-ipc/result.js';
 
 /**
  * Where the key used for LLM calls comes from.
- * - `env`: the `LLM_API_KEY` environment variable. It always wins over a stored key, so CI,
- *   development and anyone who already starts the app with the variable see no change.
- * - `stored`: the key saved in the app (encrypted with safeStorage).
- * - `none`: no key; LLM features fail with "LLM API key is required".
+ * - `env`: the `LLM_API_KEY` environment variable (non-blank). It always wins over a saved key,
+ *   so CI, development and anyone who already starts the app with the variable see no change.
+ * - `app`: the key saved in the app (encrypted with safeStorage).
  */
-export type LlmKeySource = 'env' | 'stored' | 'none';
+export type LlmKeySource = 'env' | 'app';
 
-/** Reply of `LLM_KEY_STATUS`, `LLM_KEY_SET` and `LLM_KEY_CLEAR`. Never contains the key. */
+/**
+ * Reply of `LLM_KEY_STATUS`, `LLM_KEY_SET` and `LLM_KEY_CLEAR`: exactly these four fields, no
+ * key content (not even a part of it or a mask) and no raw error text.
+ */
 export interface LlmKeyStatus {
-  /** A key is available for LLM calls (`source !== 'none'`). */
-  configured: boolean;
-  source: LlmKeySource;
-  /** A key is saved in the app and could be decrypted (it may be shadowed by `env`). */
-  stored: boolean;
-  /** A saved key exists on disk but could not be decrypted (keyring changed or unavailable). */
-  storedUnreadable: boolean;
+  /** A key is saved in the app and can be read (it may be shadowed by `env`). */
+  set: boolean;
+  /** The key used for LLM calls: the env var, else the saved key, else `null` (缺 key). */
+  source: LlmKeySource | null;
+  /**
+   * A saved key exists on disk but cannot be read (corrupt file, keyring changed or gone). It is
+   * not used and not overwritten: the user has to clear it first (E / C+E).
+   */
+  decryptFailed: boolean;
   /**
    * The OS can encrypt the key (Keychain, DPAPI, or a Linux secret service). When false the app
-   * refuses to save a key; it never falls back to plain text.
+   * refuses to save a key and never falls back to plain text (state D).
    */
   canStore: boolean;
 }

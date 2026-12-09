@@ -1,5 +1,15 @@
 import { jest } from '@jest/globals';
-import { mkdtempSync, readFileSync, rmSync, statSync, existsSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { IPC_CHANNELS, type IpcResult, type LlmKeyStatus } from '@clarityokr/contracts';
@@ -18,11 +28,15 @@ type Handler = (event: unknown, payload?: unknown) => Promise<IpcResult<LlmKeySt
 
 const safeStorage: SafeStoragePort = {
   isAsyncEncryptionAvailable: async () => true,
-  encryptStringAsync: async (text) => Buffer.from([...Buffer.from(text)].map((b) => b ^ 0x5a)),
-  decryptStringAsync: async (blob) => ({
-    result: Buffer.from([...blob].map((b) => b ^ 0x5a)).toString(),
-    shouldReEncrypt: false,
-  }),
+  encryptStringAsync: async (text) =>
+    Buffer.concat([Buffer.from([0xa5]), Buffer.from([...Buffer.from(text)].map((b) => b ^ 0x5a))]),
+  decryptStringAsync: async (blob) => {
+    if (blob[0] !== 0xa5) throw new Error('not ciphertext');
+    return {
+      result: Buffer.from([...blob.subarray(1)].map((b) => b ^ 0x5a)).toString(),
+      shouldReEncrypt: false,
+    };
+  },
 };
 
 describe('wireLlmKey + llmKeyFile (#234)', () => {
@@ -79,8 +93,103 @@ describe('wireLlmKey + llmKeyFile (#234)', () => {
     await ready;
     expect(getConfig().llm.apiKey).toBe(KEY);
     await expect(call(IPC_CHANNELS.LLM_KEY_STATUS)).resolves.toMatchObject({
-      data: { source: 'stored', stored: true },
+      data: { set: true, source: 'app', decryptFailed: false },
     });
+  });
+
+  it('restart after 清除: the file is gone, the state is 缺 key; with the env var, C stays', async () => {
+    const first = wire();
+    await first.ready;
+    await first.call(IPC_CHANNELS.LLM_KEY_SET, { apiKey: KEY });
+    await first.call(IPC_CHANNELS.LLM_KEY_CLEAR);
+    expect(existsSync(path.join(dir, LLM_KEY_FILE))).toBe(false);
+    // "restart": a new wiring over the same userData
+    const second = wire();
+    await second.ready;
+    expect(() => getConfig()).toThrow(/llm.apiKey: Required/);
+    await expect(second.call(IPC_CHANNELS.LLM_KEY_STATUS)).resolves.toMatchObject({
+      data: { set: false, source: null, decryptFailed: false },
+    });
+    process.env.LLM_API_KEY = 'sk-env';
+    resetConfig();
+    await expect(second.call(IPC_CHANNELS.LLM_KEY_STATUS)).resolves.toMatchObject({
+      data: { set: false, source: 'env' },
+    });
+    expect(getConfig().llm.apiKey).toBe('sk-env');
+  });
+
+  it('E at startup: a corrupt file → 缺 key, no crash, the file is kept; 清除 deletes it', async () => {
+    const file = path.join(dir, LLM_KEY_FILE);
+    writeFileSync(file, Buffer.from('this is not ciphertext'));
+    const { ready, call } = wire();
+    await ready;
+    expect(() => getConfig()).toThrow(/llm.apiKey: Required/);
+    await expect(call(IPC_CHANNELS.LLM_KEY_STATUS)).resolves.toMatchObject({
+      data: { set: false, source: null, decryptFailed: true },
+    });
+    expect(readFileSync(file).toString()).toBe('this is not ciphertext');
+    await call(IPC_CHANNELS.LLM_KEY_CLEAR);
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it('C+E: corrupt file + env var → the env key is used, no 缺 key; removing the env var gives 缺 key', async () => {
+    const file = path.join(dir, LLM_KEY_FILE);
+    writeFileSync(file, Buffer.from('this is not ciphertext'));
+    process.env.LLM_API_KEY = 'sk-env-wins';
+    resetConfig();
+    const { ready, call } = wire();
+    await ready;
+    expect(getConfig().llm.apiKey).toBe('sk-env-wins');
+    await expect(call(IPC_CHANNELS.LLM_KEY_STATUS)).resolves.toMatchObject({
+      data: { set: false, source: 'env', decryptFailed: true },
+    });
+    // a direct save is rejected and the file stays byte-identical
+    const before = readFileSync(file);
+    await expect(call(IPC_CHANNELS.LLM_KEY_SET, { apiKey: KEY })).resolves.toMatchObject({
+      error: { code: 'STORED_KEY_UNREADABLE' },
+    });
+    expect(readFileSync(file).equals(before)).toBe(true);
+    // the env var goes away, nothing cleared, "restart" → 缺 key (E)
+    delete process.env.LLM_API_KEY;
+    resetConfig();
+    const again = wire();
+    await again.ready;
+    expect(() => getConfig()).toThrow(/llm.apiKey: Required/);
+    await expect(again.call(IPC_CHANNELS.LLM_KEY_STATUS)).resolves.toMatchObject({
+      data: { source: null, decryptFailed: true },
+    });
+  });
+
+  it('the old ~/.clarityokr/llm-config.enc is never read or modified (new file name, new location)', async () => {
+    const home = mkdtempSync(path.join(tmpdir(), 'okr-home-'));
+    const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+    process.env.HOME = home;
+    process.env.USERPROFILE = home;
+    try {
+      const old = path.join(home, '.clarityokr', 'llm-config.enc');
+      mkdirSync(path.dirname(old), { recursive: true });
+      writeFileSync(old, Buffer.from('legacy-bytes'));
+      utimesSync(old, new Date('2026-01-01T00:00:00Z'), new Date('2026-01-01T00:00:00Z'));
+      const before = { bytes: readFileSync(old), mtime: statSync(old).mtimeMs };
+      const { ready, call } = wire();
+      await ready;
+      // never read: nothing is loaded from it
+      await expect(call(IPC_CHANNELS.LLM_KEY_STATUS)).resolves.toMatchObject({
+        data: { set: false, source: null, decryptFailed: false },
+      });
+      await call(IPC_CHANNELS.LLM_KEY_SET, { apiKey: KEY });
+      await call(IPC_CHANNELS.LLM_KEY_CLEAR);
+      expect(LLM_KEY_FILE).not.toBe('llm-config.enc');
+      expect(readFileSync(old).equals(before.bytes)).toBe(true);
+      expect(statSync(old).mtimeMs).toBe(before.mtime);
+      expect(readdirSync(dir)).not.toContain('llm-config.enc');
+    } finally {
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 
   it('llmKeyFile: read null when absent, atomic write, remove is idempotent', () => {
@@ -99,7 +208,7 @@ describe('wireLlmKey + llmKeyFile (#234)', () => {
     process.env.LLM_API_KEY = 'sk-env-status';
     const { call } = wire();
     await expect(call(IPC_CHANNELS.LLM_KEY_STATUS)).resolves.toMatchObject({
-      data: { source: 'env', configured: true },
+      data: { set: false, source: 'env', decryptFailed: false },
     });
     jest.restoreAllMocks();
   });
