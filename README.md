@@ -189,6 +189,17 @@ Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md). Every PR needs a CHANGELO
 
 ## Documentation
 
+| Document                                                       | Contents                                              |
+| -------------------------------------------------------------- | ----------------------------------------------------- |
+| [quickstart.md](quickstart.md)                                 | Developer setup in more detail                        |
+| [docs/architecture.md](docs/architecture.md)                   | Processes, modules, IPC, persistence                  |
+| [docs/ci.md](docs/ci.md)                                       | CI checks, coverage gates, running checks locally     |
+| [docs/release.md](docs/release.md)                             | How releases are built and verified                   |
+| [docs/troubleshooting.md](docs/troubleshooting.md)             | Common problems; data and log locations               |
+| [docs/build-troubleshooting.md](docs/build-troubleshooting.md) | Build and native-module problems                      |
+| [docs/dependency-overrides.md](docs/dependency-overrides.md)   | Dependency overrides and upgrades waiting on upstream |
+| [CHANGELOG.md](CHANGELOG.md)                                   | What changed in each version                          |
+| [SECURITY.md](SECURITY.md)                                     | Reporting a vulnerability                             |
 | Document                                                           | Contents                                                |
 | ------------------------------------------------------------------ | ------------------------------------------------------- |
 | [quickstart.md](quickstart.md)                                     | Developer setup in more detail                          |
