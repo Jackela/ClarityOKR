@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
 
-import { test, expect, cleanupPersistenceFiles } from '../../fixtures';
+import { test, expect } from '../../fixtures';
 import { axe, invoke, openSticky, setTheme, shot } from '../../helpers/closed-loop';
 
 /**
@@ -13,10 +13,6 @@ import { axe, invoke, openSticky, setTheme, shot } from '../../helpers/closed-lo
  * toasts, the backup import preview (duplicates, Q9-2 / Q9-5), the errors, and a round trip into
  * an emptied database (AC1).
  */
-
-test.beforeEach(async () => {
-  await cleanupPersistenceFiles();
-});
 
 async function stubDialogs(
   electronApp: ElectronApplication,

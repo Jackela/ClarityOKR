@@ -59,7 +59,6 @@
     "sticky": {
       "generatedAt": "Generated",
       "lastEditedAt": "Last edited",
-      "hasManualEdits": "Contains manual edits",
       "addKeyResult": "Add Key Result",
       "editMode": {
         "objectiveLabel": "Objective",
@@ -71,8 +70,7 @@
     },
     "header": {
       "generated": "Generated",
-      "lastEdited": "Last edited",
-      "manualEdits": "Contains manual edits"
+      "lastEdited": "Last edited"
     },
     "actions": {
       "edit": "Edit",

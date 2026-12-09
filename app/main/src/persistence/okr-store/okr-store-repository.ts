@@ -1,4 +1,4 @@
-import type { ManualEditRecord, OKRDocument } from '@clarityokr/contracts';
+import type { OKRDocument } from '@clarityokr/contracts';
 import { PersistenceError } from '@clarityokr/contracts';
 
 import { Logger } from '../../core/logger.js';
@@ -20,7 +20,6 @@ function toDocument(objective: ObjectiveWithKeyResults): OKRDocument {
     sourceSessionId: objective.sourceSessionId ?? '',
     generatedAt: objective.createdAt,
     lastEditedAt: objective.updatedAt === objective.createdAt ? null : objective.updatedAt,
-    manualEdits: [],
   };
 }
 
@@ -72,11 +71,6 @@ export class OkrStoreRepository implements OKRRepository {
   async loadLatest(): Promise<OKRDocument | null> {
     const current = this.store.getCurrentObjective();
     return current ? toDocument(current) : null;
-  }
-
-  /** Edit history is no longer stored; progress and review records replace it. */
-  async recordEdit(_okrId: string, _edit: ManualEditRecord): Promise<void> {
-    // intentionally empty
   }
 
   async clear(): Promise<void> {

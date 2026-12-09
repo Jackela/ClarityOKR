@@ -54,7 +54,6 @@ function editRouter() {
     objective: 'Original',
     sourceSessionId: 'session-1',
     generatedAt: '2026-10-09T00:00:00.000Z',
-    manualEdits: [],
     keyResults: [{ id: 'kr-1', statement: 'Existing result' }],
   };
   const save = jest.fn<(...args: unknown[]) => Promise<void>>().mockResolvedValue(undefined);

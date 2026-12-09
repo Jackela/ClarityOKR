@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
 
-import { test, expect, cleanupPersistenceFiles } from '../../fixtures';
+import { test, expect } from '../../fixtures';
 import {
   axe,
   expectDialogCentred,
@@ -55,10 +55,6 @@ async function breakRelaunch(electronApp: ElectronApplication): Promise<void> {
     };
   });
 }
-
-test.beforeEach(async () => {
-  await cleanupPersistenceFiles();
-});
 
 test.describe('D1c: memory mode', () => {
   // eslint-disable-next-line no-empty-pattern -- Playwright requires destructured fixture args.

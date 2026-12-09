@@ -60,14 +60,6 @@ export interface KeyResult {
   successMetric?: string;
 }
 
-export interface ManualEditRecord {
-  id: string;
-  fieldPath: string;
-  previousValue: string;
-  newValue: string;
-  editedAt: string;
-}
-
 export interface OKRDocument {
   id: string;
   objective: string;
@@ -75,7 +67,6 @@ export interface OKRDocument {
   sourceSessionId: string;
   generatedAt: string;
   lastEditedAt?: string | null;
-  manualEdits: ManualEditRecord[];
 }
 
 export type UserActionType = 'generate' | 'regenerate' | 'edit' | 'copy';
@@ -97,11 +88,6 @@ export interface GenerateOKRRequest {
 export interface GenerateOKRResponse {
   okr: OKRDocument;
   session: ClarificationSession;
-}
-
-export interface PersistClarificationRequest {
-  session: ClarificationSession;
-  okr?: OKRDocument | null;
 }
 
 export interface ClipboardExportRequest {

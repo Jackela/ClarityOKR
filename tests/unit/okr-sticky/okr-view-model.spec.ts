@@ -1,4 +1,4 @@
-import type { OKRDocument, KeyResult, ManualEditRecord } from '@clarityokr/contracts';
+import type { OKRDocument, KeyResult } from '@clarityokr/contracts';
 import { OkrProjectionService } from '@clarityokr/renderer/app/okr-sticky/services/okr-projection.service';
 
 /**
@@ -17,7 +17,6 @@ interface OkrStickyViewModel {
   keyResults: KeyResultViewModel[];
   generatedAt: string; // formatted ISO string
   lastEditedAt: string | null;
-  hasManualEdits: boolean;
 }
 
 /**
@@ -83,21 +82,6 @@ describe('OkrProjectionService', () => {
       sourceSessionId: 'session-123',
       generatedAt: '2025-03-27T10:00:00.000Z',
       lastEditedAt: null,
-      manualEdits: [],
-      ...overrides,
-    };
-  }
-
-  /**
-   * Helper to build ManualEditRecord objects
-   */
-  function buildManualEdit(overrides: Partial<ManualEditRecord> = {}): ManualEditRecord {
-    return {
-      id: `edit-${Math.random().toString(36).slice(2)}`,
-      fieldPath: 'objective',
-      previousValue: '旧值',
-      newValue: '新值',
-      editedAt: '2025-03-27T12:00:00.000Z',
       ...overrides,
     };
   }
@@ -162,39 +146,6 @@ describe('OkrProjectionService', () => {
     });
   });
 
-  describe('manual edit detection', () => {
-    it('should detect manual edits when manualEdits array has items', () => {
-      const okr = buildOKRDocument({
-        manualEdits: [buildManualEdit()],
-      });
-
-      const viewModel = service.project(okr);
-
-      expect(viewModel.hasManualEdits).toBe(true);
-    });
-
-    it('should not flag hasManualEdits when manualEdits array is empty', () => {
-      const okr = buildOKRDocument({ manualEdits: [] });
-
-      const viewModel = service.project(okr);
-
-      expect(viewModel.hasManualEdits).toBe(false);
-    });
-
-    it('should detect multiple manual edits', () => {
-      const okr = buildOKRDocument({
-        manualEdits: [
-          buildManualEdit({ id: 'edit-1', fieldPath: 'objective' }),
-          buildManualEdit({ id: 'edit-2', fieldPath: 'keyResults[0].statement' }),
-        ],
-      });
-
-      const viewModel = service.project(okr);
-
-      expect(viewModel.hasManualEdits).toBe(true);
-    });
-  });
-
   describe('date formatting', () => {
     it('should format generatedAt date for display', () => {
       const okr = buildOKRDocument({
@@ -234,7 +185,6 @@ describe('OkrProjectionService', () => {
       expect(viewModel.lastEditedAt).toBeNull();
     });
   });
-
 
   describe('optional fields handling', () => {
     it('should handle missing successMetric on KeyResult', () => {

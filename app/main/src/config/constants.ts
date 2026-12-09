@@ -43,7 +43,6 @@ export const CLARIFICATION_CONFIG = {
   // OKR document defaults
   okrDefaults: {
     lastEditedAt: null,
-    manualEdits: [] as unknown[],
     maxKeyResultsFromDraft: 5,
   },
 
