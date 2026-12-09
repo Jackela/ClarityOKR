@@ -209,6 +209,8 @@ test.describe('closed loop: export UI (D1b-2)', () => {
     writeFileSync(join(dir, 'taken.md'), 'precious');
     const freePath = join(dir, 'fresh.md');
     await stubSaveDialog(electronApp, [join(dir, 'taken'), freePath]);
+    // controlled clock (time still flows): proves below that no dismiss timer is pending
+    await sticky.clock.install();
     await openMenu(sticky);
     await menuItem(sticky, 'export-md').click();
     const alert = sticky.getByTestId('toast-error');
@@ -221,8 +223,8 @@ test.describe('closed loop: export UI (D1b-2)', () => {
     const text = await alert.innerText();
     expect(text).not.toContain(dir);
     expect(text).not.toMatch(/EEXIST|exists\b/);
-    // it does not go away by itself
-    await sticky.waitForTimeout(100);
+    // it does not go away by itself: jump past the 8 s / 5 s auto-dismiss of success / neutral
+    await sticky.clock.fastForward(10_000);
     await expect(alert).toBeVisible();
     await shot(sticky, 'D1b-25-export-exists');
     // D1c: the error toast carries a ⚠ icon before the text (not colour alone)

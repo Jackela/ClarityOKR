@@ -103,6 +103,15 @@ function resolve(store: DraftHandlerDeps['store'], row: DraftRow): ResolvedDraft
   return { key, row, okrTitle: found.objective.title, period: found.objective.period };
 }
 
+type DraftListener = Parameters<IpcMain['handle']>[1];
+
+/** The draft listeners last registered, by channel (for test-mode wrapping, like review-handoff). */
+const draftListeners = new Map<string, DraftListener>();
+
+export function getDraftInvokeHandler(channel: string): DraftListener | undefined {
+  return draftListeners.get(channel);
+}
+
 /**
  * #110 channels: `app:report-draft` (the window's unsaved input, in memory), `app:draft-get`
  * (the draft this window left; gone / already-saved rows dropped from the file) and
@@ -110,7 +119,11 @@ function resolve(store: DraftHandlerDeps['store'], row: DraftRow): ResolvedDraft
  * every reply is empty and nothing is kept.
  */
 export function registerDraftHandlers(ipcMain: Pick<IpcMain, 'handle'>, deps: DraftHandlerDeps) {
-  ipcMain.handle(
+  const handle = (channel: string, listener: DraftListener): void => {
+    draftListeners.set(channel, listener);
+    ipcMain.handle(channel, listener);
+  };
+  handle(
     IPC_CHANNELS.APP_REPORT_DRAFT,
     (event, payload: unknown): IpcResult<{ recorded: boolean }> => {
       const parsed = draftReportSchema.safeParse(payload);
@@ -122,7 +135,7 @@ export function registerDraftHandlers(ipcMain: Pick<IpcMain, 'handle'>, deps: Dr
     },
   );
 
-  ipcMain.handle(IPC_CHANNELS.APP_DRAFT_GET, (event): IpcResult<DraftGetReply> => {
+  handle(IPC_CHANNELS.APP_DRAFT_GET, (event): IpcResult<DraftGetReply> => {
     const window = deps.windowOf((event as Sender).sender.id);
     const empty = ipcOk<DraftGetReply>({ rows: [], deletedCount: 0 });
     if (window === null || !deps.drafts.enabled) return empty;
@@ -172,24 +185,21 @@ export function registerDraftHandlers(ipcMain: Pick<IpcMain, 'handle'>, deps: Dr
     }
   });
 
-  ipcMain.handle(
-    IPC_CHANNELS.APP_DRAFT_SETTLE,
-    (event, payload: unknown): IpcResult<DraftSettleReply> => {
-      const parsed = draftSettleSchema.safeParse(payload);
-      if (!parsed.success || (!parsed.data.all && !parsed.data.keys)) {
-        return ipcFail('INVALID_REQUEST', 'Invalid draft settle request');
-      }
-      const window = deps.windowOf((event as Sender).sender.id);
-      if (window === null || !deps.drafts.enabled) return ipcOk({ remaining: 0 });
-      try {
-        const remaining = parsed.data.all
-          ? deps.drafts.settle(window, { all: true })
-          : deps.drafts.settle(window, { keys: parsed.data.keys ?? [] });
-        return ipcOk({ remaining });
-      } catch (error) {
-        Logger.error('[drafts] Could not update the draft', error);
-        return ipcFail('INTERNAL', 'Something went wrong');
-      }
-    },
-  );
+  handle(IPC_CHANNELS.APP_DRAFT_SETTLE, (event, payload: unknown): IpcResult<DraftSettleReply> => {
+    const parsed = draftSettleSchema.safeParse(payload);
+    if (!parsed.success || (!parsed.data.all && !parsed.data.keys)) {
+      return ipcFail('INVALID_REQUEST', 'Invalid draft settle request');
+    }
+    const window = deps.windowOf((event as Sender).sender.id);
+    if (window === null || !deps.drafts.enabled) return ipcOk({ remaining: 0 });
+    try {
+      const remaining = parsed.data.all
+        ? deps.drafts.settle(window, { all: true })
+        : deps.drafts.settle(window, { keys: parsed.data.keys ?? [] });
+      return ipcOk({ remaining });
+    } catch (error) {
+      Logger.error('[drafts] Could not update the draft', error);
+      return ipcFail('INTERNAL', 'Something went wrong');
+    }
+  });
 }
