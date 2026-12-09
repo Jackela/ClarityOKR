@@ -86,17 +86,40 @@ export interface AppWindowHandlerDeps {
 
 const NOT_STICKY = 'Only the sticky note window can do this';
 
+type Handle = Pick<IpcMain, 'handle'>;
+
 /**
  * Registers the window / app-lifecycle channels: `window:open-wizard`, `app:report-unsaved`,
  * `app:restart`, `app:exit-answer`, `app:exit-pending`, `window:hide`, `window:get-state`,
  * `window:set-always-on-top`. Every payload is validated; handlers never throw across IPC.
  */
-export function registerAppWindowHandlers(
-  ipcMain: Pick<IpcMain, 'handle'>,
-  deps: AppWindowHandlerDeps,
-): void {
-  const tracked = new Set<number>();
+export function registerAppWindowHandlers(ipcMain: Handle, deps: AppWindowHandlerDeps): void {
+  registerOpenWizardHandler(ipcMain, deps);
+  registerLifecycleHandlers(ipcMain, deps, createSenderTracker(deps));
+  registerStickyWindowHandlers(ipcMain, deps.sticky);
+}
 
+/**
+ * Remembers each reporting sender once and, when its window is destroyed, forgets its unsaved
+ * flags and tells the exit coordinator the window is gone.
+ */
+function createSenderTracker(
+  deps: Pick<AppWindowHandlerDeps, 'unsaved' | 'exit'>,
+): (sender: ReportingSender) => void {
+  const tracked = new Set<number>();
+  return (sender) => {
+    if (tracked.has(sender.id)) return;
+    tracked.add(sender.id);
+    sender.once('destroyed', () => {
+      tracked.delete(sender.id);
+      deps.unsaved.forget(sender.id);
+      deps.exit.windowGone(sender.id);
+    });
+  };
+}
+
+/** `window:open-wizard`: shows the main window and starts a new OKR there. */
+function registerOpenWizardHandler(ipcMain: Handle, deps: AppWindowHandlerDeps): void {
   ipcMain.handle(
     IPC_CHANNELS.WINDOW_OPEN_WIZARD,
     async (_event, payload: unknown): Promise<IpcResult<OpenWizardReply>> => {
@@ -112,7 +135,14 @@ export function registerAppWindowHandlers(
       }
     },
   );
+}
 
+/** `app:report-unsaved`, `app:restart`, `app:exit-answer`, `app:exit-pending`. */
+function registerLifecycleHandlers(
+  ipcMain: Handle,
+  deps: AppWindowHandlerDeps,
+  track: (sender: ReportingSender) => void,
+): void {
   ipcMain.handle(
     IPC_CHANNELS.APP_REPORT_UNSAVED,
     (event, payload: unknown): IpcResult<UnsavedReportReply> => {
@@ -160,14 +190,28 @@ export function registerAppWindowHandlers(
       return ipcOk({ pending: deps.exit.pendingFor(senderId(event)) });
     },
   );
+}
+
+/**
+ * `window:hide`, `window:get-state`, `window:set-always-on-top`: only the sticky note
+ * window's renderer may call them (checked after the payload).
+ */
+function registerStickyWindowHandlers(
+  ipcMain: Handle,
+  sticky: AppWindowHandlerDeps['sticky'],
+): void {
+  const state = (): WindowStateReply => ({
+    alwaysOnTop: sticky.isAlwaysOnTop(),
+    hideQuits: sticky.hideQuits(),
+  });
 
   ipcMain.handle(
     IPC_CHANNELS.WINDOW_HIDE,
     (event, payload: unknown): IpcResult<HideWindowReply> => {
       const parsed = parseEmptyRequest(payload);
       if (!parsed.ok) return parsed;
-      if (!deps.sticky.isSticky(senderId(event))) return ipcFail('INVALID_REQUEST', NOT_STICKY);
-      return ipcOk({ hidden: deps.sticky.hide() });
+      if (!sticky.isSticky(senderId(event))) return ipcFail('INVALID_REQUEST', NOT_STICKY);
+      return ipcOk({ hidden: sticky.hide() });
     },
   );
 
@@ -176,11 +220,8 @@ export function registerAppWindowHandlers(
     (event, payload: unknown): IpcResult<WindowStateReply> => {
       const parsed = parseEmptyRequest(payload);
       if (!parsed.ok) return parsed;
-      if (!deps.sticky.isSticky(senderId(event))) return ipcFail('INVALID_REQUEST', NOT_STICKY);
-      return ipcOk({
-        alwaysOnTop: deps.sticky.isAlwaysOnTop(),
-        hideQuits: deps.sticky.hideQuits(),
-      });
+      if (!sticky.isSticky(senderId(event))) return ipcFail('INVALID_REQUEST', NOT_STICKY);
+      return ipcOk(state());
     },
   );
 
@@ -189,24 +230,11 @@ export function registerAppWindowHandlers(
     (event, payload: unknown): IpcResult<WindowStateReply> => {
       const parsed = parseSetAlwaysOnTop(payload);
       if (!parsed.ok) return parsed;
-      if (!deps.sticky.isSticky(senderId(event))) return ipcFail('INVALID_REQUEST', NOT_STICKY);
-      deps.sticky.setAlwaysOnTop(parsed.value.enabled);
-      return ipcOk({
-        alwaysOnTop: deps.sticky.isAlwaysOnTop(),
-        hideQuits: deps.sticky.hideQuits(),
-      });
+      if (!sticky.isSticky(senderId(event))) return ipcFail('INVALID_REQUEST', NOT_STICKY);
+      sticky.setAlwaysOnTop(parsed.value.enabled);
+      return ipcOk(state());
     },
   );
-
-  function track(sender: ReportingSender): void {
-    if (tracked.has(sender.id)) return;
-    tracked.add(sender.id);
-    sender.once('destroyed', () => {
-      tracked.delete(sender.id);
-      deps.unsaved.forget(sender.id);
-      deps.exit.windowGone(sender.id);
-    });
-  }
 }
 
 function senderId(event: unknown): number {
