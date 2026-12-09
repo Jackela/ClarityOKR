@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Internal
 
+- 清理契约里的遗留字段（[#250](https://github.com/Jackela/ClarityOKR/issues/250)）：删除从未写入的 `manualEdits`（`ManualEditRecord`，编辑历史已在 #29 停用，由进度和复盘记录取代）与没有任何处理器、preload 或界面调用的 `clarityokr:session:persist`（`SESSION_PERSIST`，会话由主进程的 SQLite 仓库保存）。连带删除主进程的空实现 `recordEdit`、未使用的 `DatabaseRow`，界面上自 #29 起不可能出现的「含手动修改」标签及其中英文文案，以及 E2E 里清理旧 JSON 持久化文件的辅助函数（E2E 早已用每个测试独立的 `E2E_DB_PATH`）。旧数据里带 `manualEdits` 的对象仍可解析，该字段会被忽略。E2E 254 张截图与 main 逐像素相同。
 - 依赖安全（仅测试工具）：删除 `pnpm.overrides` 中的 `ws@>=8.0.0 <8.23.1` → `^8.23.1`。唯一的使用方 `jsdom` 26（经 `jest-environment-jsdom` / `jest-preset-angular`）声明 `ws ^8.18.0`，不带这条 override 时 lockfile 与无 lockfile 全量重新解析都得到已修复的 ws 8.23.1，`audit:security` 结果不变（0 high / 0 critical）。若将来有使用方把 ws 钉在 8.23.1 以下，`audit:security` 会以 high 拦下，届时恢复（[#204](https://github.com/Jackela/ClarityOKR/issues/204)）。
 
 ## [0.3.9] - 2026-12-08
