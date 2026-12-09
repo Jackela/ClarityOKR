@@ -61,134 +61,135 @@ export type TextSaveFailure = 'none' | 'failed' | 'over_limit';
           (valueChange)="onObjective($event)"
         />
 
-        <!-- #119 S3§12.7z: focus target after restoring a delete / order draft. Hidden until
-             focused, so the form looks as before (shown with its focus ring when focused). -->
-        <h3
-          id="edit-krs-heading"
-          class="edit__krs-heading"
+        <!-- #119 S3§12.7z (decision.md C): the container of all key results; the focus goes here
+             after restoring a delete / order draft. Same flex gap as .edit__body, so no layout shift. -->
+        <div
+          id="edit-krs"
+          class="edit__krs"
+          role="group"
           tabindex="-1"
-          data-testid="edit-krs-heading"
+          data-testid="edit-krs"
+          [attr.aria-label]="t.krsLabel"
         >
-          {{ t.krsHeading }}
-        </h3>
-        @for (kr of keyResults; track kr.id; let i = $index; let last = $last) {
-          <div
-            class="edit__kr"
-            data-testid="edit-kr"
-            role="group"
-            [attr.aria-labelledby]="'edit-kr-' + kr.id + '-label'"
-          >
-            <clarityokr-text-field
-              [id]="'edit-kr-' + kr.id"
-              [label]="t.keyResult(i + 1)"
-              [labelActions]="true"
-              [value]="kr.statement"
-              [maxLength]="limits.keyResult"
-              [rows]="2"
-              [readonly]="saving"
-              [required]="true"
-              [placeholder]="t.krPlaceholder"
-              [emptyError]="showEmpty(kr.id) ? t.krEmpty : ''"
-              [testId]="'edit-kr-' + i"
-              (valueChange)="onStatement(kr.id, $event)"
+          @for (kr of keyResults; track kr.id; let i = $index; let last = $last) {
+            <div
+              class="edit__kr"
+              data-testid="edit-kr"
+              role="group"
+              [attr.aria-labelledby]="'edit-kr-' + kr.id + '-label'"
             >
-              <div fieldLabelActions class="kr-actions" data-testid="kr-actions">
-                <span class="kr-tip-wrap">
-                  <button
-                    type="button"
-                    class="kr-btn"
-                    [attr.data-testid]="'kr-up-' + i"
-                    [attr.aria-label]="t.moveUpKr(i + 1)"
-                    [attr.aria-disabled]="i === 0 ? 'true' : null"
-                    [attr.aria-describedby]="i === 0 ? 'kr-up-tip-' + kr.id : null"
-                    [attr.title]="i === 0 ? t.firstHint : t.moveUpKr(i + 1)"
-                    (click)="onMove(kr.id, i, -1)"
-                  >
-                    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                      <path
-                        d="M8 13V3 M4 7l4-4 4 4"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.5"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      />
-                    </svg>
-                  </button>
-                  <span class="kr-tip" role="tooltip" [id]="'kr-up-tip-' + kr.id">{{
-                    i === 0 ? t.firstHint : t.moveUpKr(i + 1)
-                  }}</span>
-                </span>
-                <span class="kr-tip-wrap">
-                  <button
-                    type="button"
-                    class="kr-btn"
-                    [attr.data-testid]="'kr-down-' + i"
-                    [attr.aria-label]="t.moveDownKr(i + 1)"
-                    [attr.aria-disabled]="last ? 'true' : null"
-                    [attr.aria-describedby]="last ? 'kr-down-tip-' + kr.id : null"
-                    [attr.title]="last ? t.lastHint : t.moveDownKr(i + 1)"
-                    (click)="onMove(kr.id, i, 1)"
-                  >
-                    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                      <path
-                        d="M8 3v10 M4 9l4 4 4-4"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.5"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      />
-                    </svg>
-                  </button>
-                  <span class="kr-tip" role="tooltip" [id]="'kr-down-tip-' + kr.id">{{
-                    last ? t.lastHint : t.moveDownKr(i + 1)
-                  }}</span>
-                </span>
-                <span class="kr-tip-wrap kr-tip-wrap--delete">
-                  <button
-                    type="button"
-                    class="kr-btn kr-btn--delete"
-                    [attr.data-testid]="'kr-delete-' + i"
-                    [attr.aria-label]="t.deleteKr(i + 1)"
-                    [attr.aria-disabled]="keyResults.length <= 1 ? 'true' : null"
-                    [attr.aria-describedby]="
-                      keyResults.length <= 1 ? 'kr-delete-tip-' + kr.id : null
-                    "
-                    [attr.title]="keyResults.length <= 1 ? t.deleteLastHint : t.deleteKr(i + 1)"
-                    (click)="onDelete(kr.id, i)"
-                  >
-                    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                      <path
-                        d="M3 4.5h10 M6.5 4.5V3h3v1.5 M4.5 4.5l.6 8.5h5.8l.6-8.5 M7 7v4 M9 7v4"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.5"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      />
-                    </svg>
-                  </button>
-                  <span class="kr-tip" role="tooltip" [id]="'kr-delete-tip-' + kr.id">{{
-                    keyResults.length <= 1 ? t.deleteLastHint : t.deleteKr(i + 1)
-                  }}</span>
-                </span>
-              </div>
-            </clarityokr-text-field>
-            <clarityokr-text-field
-              [id]="'edit-metric-' + kr.id"
-              [label]="t.metricShort"
-              [srPrefix]="'关键结果 ' + (i + 1) + ' 的'"
-              [value]="kr.successMetric"
-              [maxLength]="limits.successMetric"
-              [rows]="1"
-              [readonly]="saving"
-              [placeholder]="t.metricPlaceholder"
-              [testId]="'edit-metric-' + i"
-              (valueChange)="onMetric(kr.id, $event)"
-            />
-          </div>
-        }
+              <clarityokr-text-field
+                [id]="'edit-kr-' + kr.id"
+                [label]="t.keyResult(i + 1)"
+                [labelActions]="true"
+                [value]="kr.statement"
+                [maxLength]="limits.keyResult"
+                [rows]="2"
+                [readonly]="saving"
+                [required]="true"
+                [placeholder]="t.krPlaceholder"
+                [emptyError]="showEmpty(kr.id) ? t.krEmpty : ''"
+                [testId]="'edit-kr-' + i"
+                (valueChange)="onStatement(kr.id, $event)"
+              >
+                <div fieldLabelActions class="kr-actions" data-testid="kr-actions">
+                  <span class="kr-tip-wrap">
+                    <button
+                      type="button"
+                      class="kr-btn"
+                      [attr.data-testid]="'kr-up-' + i"
+                      [attr.aria-label]="t.moveUpKr(i + 1)"
+                      [attr.aria-disabled]="i === 0 ? 'true' : null"
+                      [attr.aria-describedby]="i === 0 ? 'kr-up-tip-' + kr.id : null"
+                      [attr.title]="i === 0 ? t.firstHint : t.moveUpKr(i + 1)"
+                      (click)="onMove(kr.id, i, -1)"
+                    >
+                      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                        <path
+                          d="M8 13V3 M4 7l4-4 4 4"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.5"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        />
+                      </svg>
+                    </button>
+                    <span class="kr-tip" role="tooltip" [id]="'kr-up-tip-' + kr.id">{{
+                      i === 0 ? t.firstHint : t.moveUpKr(i + 1)
+                    }}</span>
+                  </span>
+                  <span class="kr-tip-wrap">
+                    <button
+                      type="button"
+                      class="kr-btn"
+                      [attr.data-testid]="'kr-down-' + i"
+                      [attr.aria-label]="t.moveDownKr(i + 1)"
+                      [attr.aria-disabled]="last ? 'true' : null"
+                      [attr.aria-describedby]="last ? 'kr-down-tip-' + kr.id : null"
+                      [attr.title]="last ? t.lastHint : t.moveDownKr(i + 1)"
+                      (click)="onMove(kr.id, i, 1)"
+                    >
+                      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                        <path
+                          d="M8 3v10 M4 9l4 4 4-4"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.5"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        />
+                      </svg>
+                    </button>
+                    <span class="kr-tip" role="tooltip" [id]="'kr-down-tip-' + kr.id">{{
+                      last ? t.lastHint : t.moveDownKr(i + 1)
+                    }}</span>
+                  </span>
+                  <span class="kr-tip-wrap kr-tip-wrap--delete">
+                    <button
+                      type="button"
+                      class="kr-btn kr-btn--delete"
+                      [attr.data-testid]="'kr-delete-' + i"
+                      [attr.aria-label]="t.deleteKr(i + 1)"
+                      [attr.aria-disabled]="keyResults.length <= 1 ? 'true' : null"
+                      [attr.aria-describedby]="
+                        keyResults.length <= 1 ? 'kr-delete-tip-' + kr.id : null
+                      "
+                      [attr.title]="keyResults.length <= 1 ? t.deleteLastHint : t.deleteKr(i + 1)"
+                      (click)="onDelete(kr.id, i)"
+                    >
+                      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                        <path
+                          d="M3 4.5h10 M6.5 4.5V3h3v1.5 M4.5 4.5l.6 8.5h5.8l.6-8.5 M7 7v4 M9 7v4"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.5"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        />
+                      </svg>
+                    </button>
+                    <span class="kr-tip" role="tooltip" [id]="'kr-delete-tip-' + kr.id">{{
+                      keyResults.length <= 1 ? t.deleteLastHint : t.deleteKr(i + 1)
+                    }}</span>
+                  </span>
+                </div>
+              </clarityokr-text-field>
+              <clarityokr-text-field
+                [id]="'edit-metric-' + kr.id"
+                [label]="t.metricShort"
+                [srPrefix]="'关键结果 ' + (i + 1) + ' 的'"
+                [value]="kr.successMetric"
+                [maxLength]="limits.successMetric"
+                [rows]="1"
+                [readonly]="saving"
+                [placeholder]="t.metricPlaceholder"
+                [testId]="'edit-metric-' + i"
+                (valueChange)="onMetric(kr.id, $event)"
+              />
+            </div>
+          }
+        </div>
       </div>
 
       @if (saveError !== 'none') {
@@ -210,7 +211,8 @@ export type TextSaveFailure = 'none' | 'failed' | 'over_limit';
             testId="edit-undo"
             [attr.title]="t.undoTitle"
             [ariaLabel]="t.undo + '编辑'"
-            [disabled]="!canUndo || saving"
+            [disabled]="saving"
+            [ariaDisabled]="!canUndo && !saving"
             (onClick)="undo.emit()"
           >
             <svg class="edit__icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
@@ -231,7 +233,8 @@ export type TextSaveFailure = 'none' | 'failed' | 'over_limit';
             testId="edit-redo"
             [attr.title]="t.redoTitle"
             [ariaLabel]="t.redo + '编辑'"
-            [disabled]="!canRedo || saving"
+            [disabled]="saving"
+            [ariaDisabled]="!canRedo && !saving"
             (onClick)="redo.emit()"
           >
             <svg class="edit__icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">

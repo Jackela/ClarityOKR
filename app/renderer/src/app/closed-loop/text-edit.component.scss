@@ -108,7 +108,7 @@
     cursor: not-allowed;
 
     svg {
-      opacity: 0.4;
+      opacity: 0.6; /* v4.8 §3.9b: 60% (was 40%) */
     }
   }
 
@@ -145,29 +145,21 @@
   opacity: 1;
 }
 
-/* Visually hidden (no layout change) until it gets the focus after a restore (S3§12.7z). */
-.edit__krs-heading {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+/* #119 S3§12.7z: the container of all key results. Same column and gap as .edit__body, so the
+   form does not move; it only shows the global focus ring (2px, offset 4px, radius 8px) when the
+   script focuses it after a draft restore. */
+.edit__krs {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 
   &:focus {
-    position: static;
-    width: auto;
-    height: auto;
-    margin: 0;
-    overflow: visible;
-    clip-path: none;
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-text-primary);
+    outline: none;
+  }
+
+  &:focus-visible {
     outline: 2px solid var(--color-brand-primary);
-    outline-offset: 2px;
-    border-radius: 2px;
+    outline-offset: 4px;
+    border-radius: 8px;
   }
 }

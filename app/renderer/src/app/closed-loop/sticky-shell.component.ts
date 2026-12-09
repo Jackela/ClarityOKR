@@ -402,9 +402,10 @@ export class StickyShellComponent {
       // Focus on the first kind restored, in bar order (S3§12.3 / §12.7).
       const focusId = noteFocusId(objective !== undefined, krs[0]?.krId ?? added[0]?.id);
       setTimeout(() => {
-        this.host.nativeElement
-          .querySelector<HTMLElement>(`[id="${focusId}"]`)
-          ?.focus({ focusVisible: true } as FocusOptions);
+        const el = this.host.nativeElement.querySelector<HTMLElement>(`[id="${focusId}"]`);
+        el?.focus({ focusVisible: true } as FocusOptions);
+        // S3§12.7z (v4.8): the key results container is brought to the top of the view
+        if (el?.id === 'edit-krs') el.scrollIntoView({ block: 'start' });
       }, 50);
       return { ok: true, rollback };
     }

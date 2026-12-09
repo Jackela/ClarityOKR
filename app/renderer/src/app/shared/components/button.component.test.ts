@@ -47,6 +47,26 @@ describe('ButtonComponent', () => {
     expect(button.nativeElement.classList.contains('btn--disabled')).toBe(true);
   });
 
+  it('#119 ariaDisabled: looks disabled, stays focusable (no disabled attribute), click does nothing', () => {
+    component.ariaDisabled = true;
+    const clicks = jest.fn();
+    component.onClick.subscribe(clicks);
+    fixture.detectChanges();
+    const button: HTMLButtonElement = fixture.debugElement.query(By.css('button')).nativeElement;
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.hasAttribute('disabled')).toBe(false);
+    expect(button.classList.contains('btn--disabled')).toBe(true);
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    button.click();
+    expect(clicks).not.toHaveBeenCalled();
+    component.ariaDisabled = false;
+    fixture.detectChanges();
+    expect(button.hasAttribute('aria-disabled')).toBe(false);
+    button.click();
+    expect(clicks).toHaveBeenCalledTimes(1);
+  });
+
   it('should set data-testid attribute', () => {
     component.testId = 'submit-button';
     fixture.detectChanges();

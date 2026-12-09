@@ -167,16 +167,37 @@ describe('TextEditComponent (spec §3.9, §3.9a, T13)', () => {
 
   describe('bottom bar', () => {
     it('undo / redo / save are disabled without history, change or validity; cancel is not', () => {
-      expect(q<HTMLButtonElement>('edit-undo')!.disabled).toBe(true);
-      expect(q<HTMLButtonElement>('edit-redo')!.disabled).toBe(true);
+      // #119: undo / redo at the end of the history are aria-disabled (focusable); save stays native
+      const ariaDisabled = (id: string): boolean =>
+        q<HTMLButtonElement>(id)!.getAttribute('aria-disabled') === 'true';
+      expect(ariaDisabled('edit-undo')).toBe(true);
+      expect(ariaDisabled('edit-redo')).toBe(true);
+      expect(q<HTMLButtonElement>('edit-undo')!.disabled).toBe(false);
+      expect(q<HTMLButtonElement>('edit-redo')!.disabled).toBe(false);
       expect(q<HTMLButtonElement>('edit-save')!.disabled).toBe(true);
       expect(q<HTMLButtonElement>('edit-cancel')!.disabled).toBe(false);
       host().canUndo = true;
       host().canSave = true;
       render();
-      expect(q<HTMLButtonElement>('edit-undo')!.disabled).toBe(false);
-      expect(q<HTMLButtonElement>('edit-redo')!.disabled).toBe(true);
+      expect(ariaDisabled('edit-undo')).toBe(false);
+      expect(ariaDisabled('edit-redo')).toBe(true);
       expect(q<HTMLButtonElement>('edit-save')!.disabled).toBe(false);
+    });
+
+    it('#119 activating an aria-disabled undo / redo (click, Enter, Space) emits nothing', () => {
+      for (const id of ['edit-undo', 'edit-redo']) {
+        const button = q<HTMLButtonElement>(id)!;
+        button.focus();
+        button.click();
+        for (const keyName of ['Enter', ' ']) {
+          button.dispatchEvent(new KeyboardEvent('keydown', { key: keyName, bubbles: true }));
+          button.dispatchEvent(new KeyboardEvent('keyup', { key: keyName, bubbles: true }));
+        }
+        render();
+        expect(document.activeElement).toBe(button);
+      }
+      // (focus changes may log 'boundary'; nothing may undo or redo)
+      expect(host().log.filter((entry) => entry !== 'boundary')).toEqual([]);
     });
 
     it('undo / redo show icon + text and their tooltips name the shortcuts', () => {

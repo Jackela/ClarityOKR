@@ -87,9 +87,9 @@ describe('#119 S3§12.7z delete / order drafts (renderer)', () => {
     });
   });
 
-  it('focus after 恢复: objective, else the first KR text, else the 「关键结果」 heading', () => {
+  it('focus after 恢复: objective, else the first KR text, else the key results container', () => {
     expect(noteFocusId(true, 'k1')).toBe('edit-objective');
     expect(noteFocusId(false, 'k1')).toBe('edit-kr-k1');
-    expect(noteFocusId(false, undefined)).toBe('edit-krs-heading');
+    expect(noteFocusId(false, undefined)).toBe('edit-krs');
   });
 });

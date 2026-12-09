@@ -42,8 +42,9 @@ import { createRipple } from './button.component.utils.js';
       [class.btn--md]="size === 'md'"
       [class.btn--lg]="size === 'lg'"
       [class.btn--loading]="loading"
-      [class.btn--disabled]="disabled || loading"
+      [class.btn--disabled]="disabled || loading || ariaDisabled"
       [disabled]="disabled || loading"
+      [attr.aria-disabled]="ariaDisabled ? 'true' : null"
       [attr.aria-label]="ariaLabel"
       [attr.aria-describedby]="ariaDescribedBy"
       [attr.aria-pressed]="ariaPressed"
@@ -90,6 +91,14 @@ export class ButtonComponent {
    * @default false
    */
   @Input() disabled = false;
+
+  /**
+   * #119: unavailable but still focusable (`aria-disabled`, no `disabled` attribute), so the
+   * focus stays on the button when it becomes unavailable. Looks like `disabled`; activating it
+   * does nothing.
+   * @default false
+   */
+  @Input() ariaDisabled = false;
 
   /**
    * Whether the button is in loading state
@@ -141,7 +150,7 @@ export class ButtonComponent {
    * Handle click with ripple effect
    */
   handleClick(event: MouseEvent): void {
-    if (this.disabled || this.loading) {
+    if (this.disabled || this.loading || this.ariaDisabled) {
       return;
     }
 

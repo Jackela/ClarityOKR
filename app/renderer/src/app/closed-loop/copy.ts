@@ -95,8 +95,8 @@ export const COPY = {
     /** #119 (a11y-copy.md §4.2): also delete / reorder, and only this OKR's edits. */
     discardBody: '你对这个 OKR 的修改还没有保存。',
     /** #119 §3.9b, a11y-copy.md §1–§3 and §4.3; {n} is the shown position from 1. */
-    /** #119 S3§12.7z: focus target after restoring a delete / order draft. */
-    krsHeading: '关键结果',
+    /** #119 S3§12.7z: accessible name of the key results container (focus target after restoring a delete / order draft). */
+    krsLabel: '关键结果',
     deleteKr: (n: number) => `删除关键结果 ${n}`,
     moveUpKr: (n: number) => `上移关键结果 ${n}`,
     moveDownKr: (n: number) => `下移关键结果 ${n}`,

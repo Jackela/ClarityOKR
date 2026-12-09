@@ -81,7 +81,10 @@ function noteRowsOfShownOkr(rows: readonly DraftRow[], vm: { id: string } | null
 /** Focuses the element once the restored rows are rendered. */
 function focusSoon(selector: string): void {
   setTimeout(() => {
-    document.querySelector<HTMLElement>(selector)?.focus({ focusVisible: true } as FocusOptions);
+    const el = document.querySelector<HTMLElement>(selector);
+    el?.focus({ focusVisible: true } as FocusOptions);
+    // S3§12.7z (v4.8): the key results container is brought to the top of the view
+    if (el?.id === 'edit-krs') el.scrollIntoView({ block: 'start' });
   }, 50);
 }
 

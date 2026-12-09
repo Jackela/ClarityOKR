@@ -277,6 +277,51 @@ describe('#119 key result delete / move buttons in the text edit (G10, T13)', ()
     expect(editor().isDirty()).toBe(false);
   });
 
+  it('T13 undo / redo at the end of the history are aria-disabled: focus stays after the last undo and after the last redo, and activating them does nothing', () => {
+    open(3);
+    click('kr-delete-0');
+    click('kr-up-1');
+    settle();
+    const undo = q('edit-undo')!;
+    const redo = q('edit-redo')!;
+    const isAria = (el: HTMLElement): boolean => el.getAttribute('aria-disabled') === 'true';
+    expect(isAria(redo)).toBe(true);
+    // all the way back
+    undo.focus();
+    click('edit-undo');
+    expect(isAria(undo)).toBe(false);
+    click('edit-undo');
+    settle();
+    expect(editor().canUndo()).toBe(false);
+    expect(isAria(undo)).toBe(true);
+    expect(undo.hasAttribute('disabled')).toBe(false);
+    expect(document.activeElement).toBe(undo); // focus stays after the LAST undo
+    // activating it now does nothing: click, Enter, Space
+    const before = JSON.stringify([ids(), editor().canRedo(), q('kr-live')!.textContent]);
+    click('edit-undo');
+    for (const key of ['Enter', ' ']) {
+      undo.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      undo.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true, cancelable: true }));
+    }
+    render();
+    settle();
+    expect(JSON.stringify([ids(), editor().canRedo(), q('kr-live')!.textContent])).toBe(before);
+    expect(document.activeElement).toBe(undo);
+    // all the way forward
+    redo.focus();
+    click('edit-redo');
+    expect(isAria(redo)).toBe(false);
+    click('edit-redo');
+    settle();
+    expect(editor().canRedo()).toBe(false);
+    expect(isAria(redo)).toBe(true);
+    expect(redo.hasAttribute('disabled')).toBe(false);
+    expect(document.activeElement).toBe(redo); // focus stays after the LAST redo
+    click('edit-redo');
+    settle();
+    expect(document.activeElement).toBe(redo);
+  });
+
   it('T13: objective → [上移 1 → 下移 1 → 删除 1] → KR 1 → metric 1 → … → 撤销 → 重做 → 取消 → 保存', () => {
     open(2);
     const order = Array.from(
@@ -307,10 +352,15 @@ describe('#119 key result delete / move buttons in the text edit (G10, T13)', ()
     ]);
   });
 
-  it('the 「关键结果」 heading (restore focus target) is focusable by script only', () => {
+  it('the key results container (restore focus target): role=group, name 「关键结果」, tabindex -1, wraps every key result', () => {
     open(2);
-    const heading = q('edit-krs-heading')!;
-    expect(heading.textContent!.trim()).toBe('关键结果');
-    expect(heading.getAttribute('tabindex')).toBe('-1');
+    const krs = q('edit-krs')!;
+    expect(krs.getAttribute('role')).toBe('group');
+    expect(krs.getAttribute('aria-label')).toBe('关键结果');
+    expect(krs.getAttribute('tabindex')).toBe('-1');
+    expect(krs.querySelectorAll('[data-testid="edit-kr"]')).toHaveLength(2);
+    expect(root().querySelectorAll('h3')).toHaveLength(0);
+    krs.focus();
+    expect(document.activeElement).toBe(krs);
   });
 });

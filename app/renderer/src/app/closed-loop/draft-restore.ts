@@ -231,9 +231,9 @@ export function textEditTarget(
 
 /**
  * S3§12.3 / §12.7 / §12.7z: after 恢复 the focus goes to the first kind in bar order: the
- * objective, the first key result text, else (only delete / order) the 「关键结果」 heading.
+ * objective, the first key result text, else (only delete / order) the key results container (「关键结果」 group).
  */
 export function noteFocusId(objective: boolean, firstKrId: string | undefined): string {
   if (objective) return 'edit-objective';
-  return firstKrId ? `edit-kr-${firstKrId}` : 'edit-krs-heading';
+  return firstKrId ? `edit-kr-${firstKrId}` : 'edit-krs';
 }
