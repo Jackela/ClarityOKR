@@ -16,8 +16,6 @@ export const RENDERER_DIST = path.join(
   ...(process.env.E2E_COVERAGE === 'true' ? ['browser'] : []),
   'index.html',
 );
-export const SESSION_PERSIST_PATH = path.join(ROOT, 'data', 'clarification-session.json');
-export const OKR_PERSIST_PATH = path.join(ROOT, 'data', 'okr-document.json');
 
 let buildChecked = false;
 

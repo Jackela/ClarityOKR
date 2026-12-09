@@ -1,11 +1,8 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { test as base, _electron as electron } from '@playwright/test';
-import { existsSync, promises as fs } from 'node:fs';
 import {
   ROOT,
   MAIN_DIST,
-  SESSION_PERSIST_PATH,
-  OKR_PERSIST_PATH,
   extraElectronArgs,
   getElectronEnv,
   ensureBuildArtifacts,
@@ -78,21 +75,6 @@ interface E2EFixtures {
 }
 
 /**
- * Clean up persistence files between tests.
- * Removes session and OKR data files to ensure test isolation.
- */
-export async function cleanupPersistenceFiles(): Promise<void> {
-  const cleanupTargets = [SESSION_PERSIST_PATH, OKR_PERSIST_PATH];
-  await Promise.all(
-    cleanupTargets.map(async (target) => {
-      if (existsSync(target)) {
-        await fs.unlink(target);
-      }
-    }),
-  );
-}
-
-/**
  * Enhanced test fixture with HTTP-based mocking.
  *
  * Key improvements:
@@ -143,9 +125,6 @@ export const test = base.extend<E2EFixtures>({
         const diagnostics = await collectDiagnostics();
         printDiagnostics(diagnostics);
       }
-
-      // 在启动 Electron 之前清理持久化文件
-      await cleanupPersistenceFiles();
 
       // CI 环境中添加短暂延迟确保文件系统操作完成
       if (process.env.CI) {
@@ -212,9 +191,6 @@ export const test = base.extend<E2EFixtures>({
         await app.close().catch((err) => {
           console.error('[fixture] Error closing Electron app:', err);
         });
-
-        // 再次清理持久化文件
-        await cleanupPersistenceFiles();
 
         // CI 环境中停止 Xvfb
         if (process.env.CI) {

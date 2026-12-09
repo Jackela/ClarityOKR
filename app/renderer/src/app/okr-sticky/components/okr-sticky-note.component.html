@@ -73,11 +73,6 @@
             最近编辑 {{ formatTime(viewModel.lastEditedAt) }}
           </span>
         }
-        @if (viewModel.hasManualEdits) {
-          <span class="sticky-note__tag" data-testid="sticky-manual-edits">
-            {{ 'okr.header.manualEdits' | translate }}
-          </span>
-        }
         <button
           #editBtn
           type="button"

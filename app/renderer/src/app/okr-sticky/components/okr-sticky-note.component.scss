@@ -179,15 +179,6 @@
   margin-left: auto;
 }
 
-.sticky-note__tag {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--notice-warn-bg);
-  color: var(--notice-warn-fg);
-  font-size: var(--font-size-xs);
-  line-height: 20px;
-}
-
 .sticky-note__title {
   margin: var(--space-1) 0 0;
   font-size: 18px;

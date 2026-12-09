@@ -16,10 +16,6 @@ import {
 } from '../helpers/build-check';
 import { collectSourceCoverage } from '../helpers/source-coverage';
 import { pathToFileURL } from 'node:url';
-import { cleanupPersistenceFiles as indexCleanupPersistenceFiles } from './index';
-
-// Re-export cleanupPersistenceFiles for convenience
-export const cleanupPersistenceFiles = indexCleanupPersistenceFiles;
 import { SimpleMockServer } from '../helpers/simple-mock-server';
 import type { MockResponseConfig } from '@clarityokr/contracts';
 
@@ -95,19 +91,6 @@ async function cleanupViaTestMode(electronApp: ElectronApplication): Promise<voi
     console.log('[E2E] TestMode cleanup successful');
   } catch (e) {
     console.warn('[E2E] TestMode cleanup failed:', e);
-  }
-}
-
-/**
- * 降级清理：当 testMode 不可用时使用文件清理
- */
-async function fallbackCleanup(): Promise<void> {
-  console.log('[E2E] Falling back to file cleanup');
-  try {
-    await cleanupPersistenceFiles();
-    console.log('[E2E] File cleanup successful');
-  } catch (e) {
-    console.warn('[E2E] File cleanup failed:', e);
   }
 }
 
@@ -317,8 +300,10 @@ export const workerTest = base.extend<TestFixtures, WorkerFixtures>({
       if (testModeAvailable) {
         await cleanupViaTestMode(electronApp);
       } else {
-        console.warn('[E2E] testMode.resetState not available, falling back to file cleanup');
-        await fallbackCleanup();
+        // Each test already gets its own database (E2E_DB_PATH); there are no files to clean.
+        console.warn(
+          '[E2E] testMode.resetState not available; relying on the per-test E2E_DB_PATH',
+        );
       }
 
       // 等待重置完成

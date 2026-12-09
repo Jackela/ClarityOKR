@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
 import type { MockResponseConfig } from '@clarityokr/contracts';
 
-import { test, expect, cleanupPersistenceFiles } from '../../fixtures';
+import { test, expect } from '../../fixtures';
 import { MAIN_DIST, ROOT, extraElectronArgs, getElectronEnv } from '../../helpers/build-check';
 import { getElectronLaunchOptions } from '../../helpers/electron-ci';
 import { fixMainContentSize } from '../../helpers/main-window-size';
@@ -30,10 +30,6 @@ import { ClarificationPage, waitForStickyWindow } from '../../page-objects';
 // 32 characters: the bar shows the first 9 + 「…」 (S3§12.5 v3.3)
 const LONG = '提升团队交付效率与质量，并把发布节奏稳定在每周两次以上的长期目标';
 const SHOWN = '提升团队交付效率与…';
-
-test.beforeEach(async () => {
-  await cleanupPersistenceFiles();
-});
 
 /** CI keeps the S3§12 shots as a workflow artifact (S3_12_SHOTS_DIR set in ci.yml). */
 async function ciShot(page: Page, name: string): Promise<void> {

@@ -1,4 +1,4 @@
-import { test, expect, cleanupPersistenceFiles } from '../../fixtures';
+import { test, expect } from '../../fixtures';
 import {
   ClarificationPage,
   OkrStickyPage,
@@ -7,10 +7,6 @@ import {
 } from '../../page-objects';
 import { waitForElement, forceClick } from '../../helpers/native-dom';
 import type { MockResponseConfig } from '@clarityokr/contracts';
-
-test.beforeEach(async () => {
-  await cleanupPersistenceFiles();
-});
 
 test('user can reopen sticky window after closing it', async ({
   electronApp,

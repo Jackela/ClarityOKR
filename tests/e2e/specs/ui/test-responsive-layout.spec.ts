@@ -1,5 +1,4 @@
 import { workerTest as test, expect } from '../../fixtures/worker-fixtures';
-import { cleanupPersistenceFiles } from '../../fixtures';
 import { waitForElement, waitForText, forceClick } from '../../helpers/native-dom';
 import type { Page } from '@playwright/test';
 import type { MockResponseConfig } from '@clarityokr/contracts';
@@ -12,10 +11,6 @@ async function answerMinimumQuestions(page: Page): Promise<void> {
     await expect(page.getByTestId('prompt-question')).not.toHaveText(previousQuestion ?? '');
   }
 }
-
-test.beforeEach(async () => {
-  await cleanupPersistenceFiles();
-});
 
 test.describe('E2E: Responsive Layout', () => {
   test('should adapt layout to different desktop sizes', async ({ mainWindow, mockServer }) => {

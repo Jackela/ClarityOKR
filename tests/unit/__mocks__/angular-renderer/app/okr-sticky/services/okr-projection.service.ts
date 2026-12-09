@@ -12,7 +12,6 @@ export interface OkrStickyViewModel {
   keyResults: KeyResultViewModel[];
   generatedAt: string;
   lastEditedAt: string | null;
-  hasManualEdits: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -30,7 +29,6 @@ export class OkrProjectionService {
       })),
       generatedAt: document.generatedAt,
       lastEditedAt: document.lastEditedAt ?? null,
-      hasManualEdits: document.manualEdits.length > 0,
     };
   }
 }

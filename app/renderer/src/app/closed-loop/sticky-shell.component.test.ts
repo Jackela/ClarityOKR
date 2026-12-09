@@ -29,7 +29,6 @@ const view: OkrStickyViewModel = {
   keyResults: [],
   generatedAt: '2026-10-09T08:00:00.000Z',
   lastEditedAt: null,
-  hasManualEdits: false,
 };
 
 describe('StickyShellComponent', () => {
