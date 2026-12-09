@@ -1,0 +1,216 @@
+<div class="kr__top">
+  @if (selecting) {
+    <label class="kr__check">
+      <input
+        type="checkbox"
+        class="kr__check-input"
+        data-testid="kr-select"
+        [checked]="selected"
+        [attr.aria-label]="copy.regen.selectLabel(n, kr.statement)"
+        (change)="toggle.emit(kr.id)"
+      />
+      <span class="kr__check-box" aria-hidden="true"></span>
+    </label>
+  } @else {
+    <span class="kr__num" aria-hidden="true">{{ n }}</span>
+  }
+  <div class="kr__text" data-testid="kr-statement">
+    @if (isNew) {
+      <span class="kr__new" data-testid="kr-new-tag"
+        ><span class="kr__new-dot" aria-hidden="true"></span>{{ copy.regen.newTag }}</span
+      >
+    }
+    {{ kr.statement }}
+    @if (stale) {
+      <!-- #54: part of the statement (and so of the row's name); not focusable -->
+      <span class="kr__stale" data-testid="kr-stale-badge"
+        ><svg class="kr__stale-icon" viewBox="0 0 12 12" aria-hidden="true">
+          <circle cx="6" cy="6" r="4.75" fill="none" stroke="currentColor" stroke-width="1.2" />
+          <path d="M6 3.5V6l1.75 1" fill="none" stroke="currentColor" stroke-width="1.2" /></svg
+        >{{ copy.reminders.staleBadge }}</span
+      >
+    }
+  </div>
+</div>
+
+<div class="kr__indent">
+  @if (kr.successMetric) {
+    <div class="kr__metric" data-testid="kr-metric" [title]="kr.successMetric">
+      {{ copy.kr.metricPrefix }}{{ kr.successMetric }}
+    </div>
+  } @else {
+    <button
+      type="button"
+      class="kr__link"
+      data-testid="kr-add-metric"
+      [attr.aria-label]="copy.kr.addMetricLabel(n)"
+      [attr.aria-disabled]="blocked ? 'true' : null"
+      (click)="onAddMetric()"
+    >
+      {{ copy.kr.addMetric }}
+    </button>
+  }
+
+  <div class="kr__controls">
+    @if (mode() === 'none') {
+      <button
+        #valueButton
+        type="button"
+        class="kr__value"
+        data-testid="kr-progress-value"
+        [attr.aria-label]="copy.kr.editValueLabel(n, kr.progress)"
+        [attr.aria-disabled]="blocked ? 'true' : null"
+        [attr.aria-busy]="saving() ? 'true' : null"
+        (click)="startEdit('set')"
+      >
+        {{ kr.progress === null ? copy.kr.notFilled : kr.progress + '%' }}
+        @if (slow()) {
+          <span class="kr__spinner" aria-hidden="true"></span>
+        }
+      </button>
+    } @else {
+      <span class="kr__input-wrap">
+        <input
+          #valueInput
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          class="kr__input"
+          data-testid="kr-progress-input"
+          [class.kr__input--invalid]="!validation().ok"
+          [value]="draft()"
+          [attr.aria-label]="copy.kr.inputLabel(n)"
+          [attr.aria-invalid]="validation().ok ? null : 'true'"
+          [attr.aria-describedby]="validation().ok ? null : errorId"
+          (input)="onInput($event)"
+          (keydown)="onInputKeydown($event)"
+          (blur)="onInputBlur()"
+        />
+        <span aria-hidden="true" class="kr__suffix">%</span>
+      </span>
+    }
+
+    <clarityokr-popup-select
+      #statusMenu
+      variant="pill"
+      mode="menu"
+      testId="kr-status"
+      [tone]="kr.status"
+      [options]="statusOptions"
+      [value]="kr.status"
+      [ariaLabel]="copy.kr.statusLabel(n, kr.status)"
+      [disabled]="blocked"
+      (selected)="onStatusSelected($event)"
+    >
+      <span aria-hidden="true">{{ statusIcon(kr.status) }}</span>
+      <span>{{ statusLabel(kr.status) }}</span>
+      <span aria-hidden="true" class="kr__caret">▾</span>
+    </clarityokr-popup-select>
+
+    <clarityokr-meter-bar
+      [value]="kr.progress"
+      [variant]="kr.status"
+      [label]="copy.kr.barLabel(n)"
+      [valueText]="copy.kr.barText(kr.progress, kr.status)"
+      testId="kr-progress-bar"
+    />
+  </div>
+
+  @if (errorMessage(); as message) {
+    <div class="kr__error" role="alert" [id]="errorId" data-testid="kr-input-error">
+      <span aria-hidden="true">⚠</span> {{ message }}
+    </div>
+  }
+
+  @if (failure(); as failed) {
+    <div class="kr__error kr__failure" role="alert" data-testid="kr-save-failed">
+      <span aria-hidden="true">⚠</span> {{ copy.kr.saveFailed }}
+      <button type="button" class="kr__link" data-testid="kr-retry" (click)="retry(failed)">
+        {{ copy.kr.retry }}
+      </button>
+      <button type="button" class="kr__link" data-testid="kr-discard" (click)="failure.set(null)">
+        {{ copy.kr.discard }}
+      </button>
+    </div>
+  }
+
+  @if (updateLine(); as line) {
+    <div class="kr__update" data-testid="kr-update-line">{{ line.text }}</div>
+    <div class="kr__update-actions">
+      <button
+        type="button"
+        class="kr__link kr__link--action"
+        [class.kr__link--disabled]="lastDisabled"
+        data-testid="kr-edit-last"
+        [attr.aria-label]="copy.kr.editLastLabel(n)"
+        [attr.aria-disabled]="lastDisabled ? 'true' : null"
+        [attr.aria-describedby]="line.kind === 'revert' ? reasonId : null"
+        (click)="onEditLast()"
+      >
+        {{ copy.kr.editLast }}
+      </button>
+      <button
+        type="button"
+        class="kr__link kr__link--action"
+        [class.kr__link--disabled]="lastDisabled"
+        data-testid="kr-revert-last"
+        [attr.aria-label]="copy.kr.revertLastLabel(n)"
+        [attr.aria-disabled]="lastDisabled ? 'true' : null"
+        [attr.aria-describedby]="line.kind === 'revert' ? reasonId : null"
+        (click)="onRevertLast()"
+      >
+        {{ copy.kr.revertLast }}
+      </button>
+      @if (history) {
+        <button
+          type="button"
+          class="kr__link kr__link--action kr__history-toggle"
+          [id]="historyButtonId"
+          data-testid="kr-history-toggle"
+          [attr.aria-expanded]="historyOpen()"
+          [attr.aria-controls]="historyOpen() ? historyPanelId : null"
+          [attr.aria-label]="copy.progressHistory.buttonLabel(kr.statement)"
+          (click)="historyOpen.set(!historyOpen())"
+        >
+          {{ copy.progressHistory.button }}
+          <span aria-hidden="true">{{ historyOpen() ? '▾' : '▸' }}</span>
+        </button>
+      }
+    </div>
+    @if (line.kind === 'revert') {
+      <div class="kr__update" [id]="reasonId" data-testid="kr-revert-reason">
+        {{ copy.kr.revertDisabledReason }}
+      </div>
+    }
+  }
+
+  @if (history && historyOpen()) {
+    <clarityokr-kr-progress-history
+      [id]="historyPanelId"
+      [krId]="kr.id"
+      [statement]="kr.statement"
+      [status]="kr.status"
+      [labelledBy]="historyButtonId"
+      [now]="now"
+    />
+  }
+
+  @if (doneHint) {
+    <div class="kr__hint" data-testid="kr-done-hint">
+      <span aria-hidden="true">⚠</span>
+      <span class="kr__hint-text">{{ copy.kr.doneNot100(kr.progress) }}</span>
+      <button
+        type="button"
+        class="kr__link kr__link--hint"
+        data-testid="kr-set-100"
+        [attr.aria-label]="copy.kr.setTo100Label(n)"
+        [attr.aria-disabled]="blocked ? 'true' : null"
+        (click)="onSetTo100()"
+      >
+        {{ copy.kr.setTo100 }}
+      </button>
+    </div>
+  }
+
+  <span class="sr-only" role="status" data-testid="kr-live">{{ announcement() }}</span>
+</div>
