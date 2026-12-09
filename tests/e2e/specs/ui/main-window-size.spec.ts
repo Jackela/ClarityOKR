@@ -1,6 +1,6 @@
 import type { ElectronApplication } from '@playwright/test';
 
-import { test, expect, cleanupPersistenceFiles } from '../../fixtures';
+import { test, expect } from '../../fixtures';
 import { openSticky } from '../../helpers/closed-loop';
 import { MAIN_CONTENT_SIZE, fixMainContentSize, isStickyUrl } from '../../helpers/main-window-size';
 
@@ -35,10 +35,6 @@ const contentSizes = (app: ElectronApplication): Promise<Sizes> =>
     },
     { extra: EXTRA_TITLE, sticky: STICKY_TITLE },
   );
-
-test.beforeEach(async () => {
-  await cleanupPersistenceFiles();
-});
 
 test('#195: picks the main window when several windows are not always on top', async ({
   electronApp,

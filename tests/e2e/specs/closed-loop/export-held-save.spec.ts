@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
 
-import { test, expect, cleanupPersistenceFiles } from '../../fixtures';
+import { test, expect } from '../../fixtures';
 import {
   axe,
   expectDialogCentred,
@@ -21,10 +21,6 @@ import {
   setTheme,
   shot,
 } from '../../helpers/closed-loop';
-
-test.beforeEach(async () => {
-  await cleanupPersistenceFiles();
-});
 
 /** Makes the main process answer the system save dialog with `paths` (in order), or cancel. */
 async function stubSaveDialog(

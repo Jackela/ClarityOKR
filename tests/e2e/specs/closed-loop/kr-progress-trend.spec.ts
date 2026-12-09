@@ -1,4 +1,4 @@
-import { test, expect, cleanupPersistenceFiles } from '../../fixtures';
+import { test, expect } from '../../fixtures';
 import type { Locator, Page } from '@playwright/test';
 
 import { axe, openSticky, setTheme, shot } from '../../helpers/closed-loop';
@@ -19,10 +19,6 @@ async function setValue(row: Locator, v: string): Promise<void> {
 }
 
 /** #53 KR progress trend (spec S1§10) against the real main process and SQLite. */
-
-test.beforeEach(async () => {
-  await cleanupPersistenceFiles();
-});
 
 test('3 updates + 1 revert: chart, list tags, keyboard, paging-free', async ({
   electronApp,

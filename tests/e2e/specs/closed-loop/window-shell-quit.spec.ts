@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
 
-import { test, expect, cleanupPersistenceFiles } from '../../fixtures';
+import { test, expect } from '../../fixtures';
 import { ClarificationPage } from '../../page-objects';
 import {
   axe,
@@ -79,10 +79,6 @@ async function openWizardDraft(mainWindow: Page, sticky: Page, text: string): Pr
   }
   await intent.fill(text);
 }
-
-test.beforeEach(async () => {
-  await cleanupPersistenceFiles();
-});
 
 test.describe('D2: sticky top bar, hide and recall', () => {
   test('drag area, Tab order, 「⋯」 always-on-top switch, 「隐藏」 without a dialog, recall paths', async ({
