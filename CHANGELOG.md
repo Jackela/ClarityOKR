@@ -13,9 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Internal
 
+- 文档：新增 `docs/manual-device-checklist.md`，列出发版前仍需在真机上确认的项目（macOS 托盘菜单、Windows 托盘右键菜单、托盘图标外观、Linux 托盘、真正无托盘的桌面、真实注销 / 关机、SmartScreen、Gatekeeper、代码签名与公证）及各自不能在 GitHub 托管机器上自动化的原因，并列出已自动化的项；取代 [#200](https://github.com/Jackela/ClarityOKR/issues/200) 的跟踪。签名证书只列出，不购买、不注册。
 - 清理契约里的遗留字段（[#250](https://github.com/Jackela/ClarityOKR/issues/250)）：删除从未写入的 `manualEdits`（`ManualEditRecord`，编辑历史已在 #29 停用，由进度和复盘记录取代）与没有任何处理器、preload 或界面调用的 `clarityokr:session:persist`（`SESSION_PERSIST`，会话由主进程的 SQLite 仓库保存）。连带删除主进程的空实现 `recordEdit`、未使用的 `DatabaseRow`，界面上自 #29 起不可能出现的「含手动修改」标签及其中英文文案，以及 E2E 里清理旧 JSON 持久化文件的辅助函数（E2E 早已用每个测试独立的 `E2E_DB_PATH`）。旧数据里带 `manualEdits` 的对象仍可解析，该字段会被忽略。E2E 254 张截图与 main 逐像素相同。
 - 依赖：Angular 框架组 22.3.0 → 22.3.2（`@angular/animations`、`common`、`compiler`、`core`、`forms`、`platform-browser` 与 `compiler-cli` 一起升级；`@angular/cli` / `@angular/build` 最新仍是 22.3.0）。界面截图 254 张与 main 逐像素相同；安装包 `app.asar` 只有界面打包产物 `app/renderer/dist/main.js` 变化。
 - 依赖安全（仅测试工具）：删除 `pnpm.overrides` 中的 `ws@>=8.0.0 <8.23.1` → `^8.23.1`。唯一的使用方 `jsdom` 26（经 `jest-environment-jsdom` / `jest-preset-angular`）声明 `ws ^8.18.0`，不带这条 override 时 lockfile 与无 lockfile 全量重新解析都得到已修复的 ws 8.23.1，`audit:security` 结果不变（0 high / 0 critical）。若将来有使用方把 ws 钉在 8.23.1 以下，`audit:security` 会以 high 拦下，届时恢复（[#204](https://github.com/Jackela/ClarityOKR/issues/204)）。
+- 文档：新增 `docs/dependency-overrides.md`，逐条记录 `pnpm.overrides` / node-gyp 补丁的原因、上游阻塞点与删除条件，以及暂缓的 TypeScript 7 升级（Angular 22.3 与 typescript-eslint 8.75 的 TypeScript peer 仍为 `<6.1`，上游支持后再升）；取代 [#204](https://github.com/Jackela/ClarityOKR/issues/204) 与 [#236](https://github.com/Jackela/ClarityOKR/issues/236) 的跟踪。README 文档索引与 `.github/dependabot.yml` 的忽略注释指向该文档。
+- 安装冒烟（#200）：在 GitHub 托管机器上用真实的系统输入驱动已安装的应用。macOS（System Events）：托盘图标确实出现在菜单栏、真实点击 Dock 图标叫回隐藏的便签、真实按下 ⌘Q 退出、Dock 图标菜单的「退出」退出（退出码 0、数据库完好）；Windows（UI Automation + 真实鼠标）：在通知区域（或隐藏图标浮层）找到托盘图标，真实左键点击叫回便签。仍需真机的项见 `docs/manual-device-checklist.md`。
 
 ## [0.3.9] - 2026-12-08
 
