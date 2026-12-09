@@ -18,6 +18,8 @@ import {
   getConfig,
   resetConfig,
   setStoredApiKeyProvider,
+  setStoredApiKeyReady,
+  whenStoredApiKeyReady,
 } from '../../../app/main/src/config/app-config.js';
 import { llmKeyFile } from '../../../app/main/src/config/llm-key-file.js';
 import type { SafeStoragePort } from '../../../app/main/src/config/llm-key-store.js';
@@ -51,6 +53,7 @@ describe('wireLlmKey + llmKeyFile (#234)', () => {
   afterEach(() => {
     process.env = originalEnv;
     setStoredApiKeyProvider(() => null);
+    setStoredApiKeyReady(Promise.resolve());
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -85,6 +88,43 @@ describe('wireLlmKey + llmKeyFile (#234)', () => {
     await call(IPC_CHANNELS.LLM_KEY_CLEAR);
     expect(existsSync(file)).toBe(false);
     expect(() => getConfig()).toThrow(/llm.apiKey: Required/);
+  });
+
+  it('LLM requests wait for a saved key that is still being decrypted at startup', async () => {
+    writeFileSync(path.join(dir, LLM_KEY_FILE), await safeStorage.encryptStringAsync(KEY));
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const slow: SafeStoragePort = {
+      ...safeStorage,
+      decryptStringAsync: async (blob) => {
+        await gate;
+        return safeStorage.decryptStringAsync(blob);
+      },
+    };
+    wireLlmKey({
+      ipcMain: { handle: () => undefined } as never,
+      safeStorage: slow,
+      userDataDir: dir,
+      platform: 'darwin',
+      whenReady: () => Promise.resolve(),
+    });
+    let loaded = false;
+    const waiting = whenStoredApiKeyReady().then(() => {
+      loaded = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(loaded).toBe(false);
+    expect(() => getConfig()).toThrow(/llm.apiKey: Required/);
+    release();
+    await waiting;
+    expect(getConfig().llm.apiKey).toBe(KEY);
+  });
+
+  it('a failed startup load still settles the wait (the request then reports 缺 key)', async () => {
+    setStoredApiKeyReady(Promise.reject(new Error('boom')));
+    await expect(whenStoredApiKeyReady()).resolves.toBeUndefined();
   });
 
   it('a key saved in an earlier run is loaded at startup (after restart)', async () => {

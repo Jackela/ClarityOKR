@@ -2,7 +2,11 @@ import path from 'node:path';
 
 import type { IpcMain } from 'electron';
 
-import { resetConfig, setStoredApiKeyProvider } from '../config/app-config.js';
+import {
+  resetConfig,
+  setStoredApiKeyProvider,
+  setStoredApiKeyReady,
+} from '../config/app-config.js';
 import { llmKeyFile } from '../config/llm-key-file.js';
 import { LlmKeyStore, type SafeStoragePort } from '../config/llm-key-store.js';
 import { registerLlmKeyHandlers } from '../ipc/llm-key-handlers.js';
@@ -35,6 +39,7 @@ export function wireLlmKey(deps: WireLlmKeyDeps): { store: LlmKeyStore; ready: P
     resetConfig();
   });
   setStoredApiKeyProvider(() => store.getKey());
+  setStoredApiKeyReady(ready);
   registerLlmKeyHandlers(deps.ipcMain, {
     store,
     ready,

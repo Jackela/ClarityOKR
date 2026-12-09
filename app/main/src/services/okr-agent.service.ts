@@ -27,7 +27,7 @@ import {
 } from '@clarityokr/contracts';
 
 import { Logger } from '../core/logger.js';
-import { getConfig } from '../config/app-config.js';
+import { getConfig, whenStoredApiKeyReady } from '../config/app-config.js';
 import { LlmCacheService } from './llm-cache.service.js';
 import { LlmCircuitBreaker } from './llm-circuit-breaker.service.js';
 import type { ClarificationContext, LastChoice, PerformanceMetrics } from './okr-agent.types.js';
@@ -240,6 +240,8 @@ export class OkrAgentService {
    * ```
    */
   async getNextQuestion(context: ClarificationContext, lastChoice: LastChoice): Promise<unknown> {
+    // #234: the saved key may still be loading right after startup; reading it now would say 缺 key.
+    await whenStoredApiKeyReady();
     const payload = { context, lastChoice, model: this.model, type: 'next-question' };
     const cacheKey = this.cache.generateCacheKey(
       'next-question',
@@ -271,6 +273,7 @@ export class OkrAgentService {
    * ```
    */
   async generateDraft(context: ClarificationContext): Promise<unknown> {
+    await whenStoredApiKeyReady();
     const payload = { context, model: this.model, type: 'okr-draft' };
     const cacheKey = this.cache.generateCacheKey('okr-draft', context, this.model);
 

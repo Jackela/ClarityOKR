@@ -40,6 +40,25 @@ export function setStoredApiKeyProvider(provider: () => string | null): void {
   configSingleton = null;
 }
 
+/** #234: settles once the saved key has been read at startup (never rejects). */
+let storedApiKeyReady: Promise<void> = Promise.resolve();
+
+/**
+ * Registers the startup load of the saved key. LLM requests wait for it, so a request made
+ * while the key is still being decrypted is not answered with 「缺 key」.
+ */
+export function setStoredApiKeyReady(ready: Promise<unknown>): void {
+  storedApiKeyReady = ready.then(
+    () => undefined,
+    () => undefined,
+  );
+}
+
+/** Resolves once the saved key (if any) has been loaded; immediately when nothing is pending. */
+export function whenStoredApiKeyReady(): Promise<void> {
+  return storedApiKeyReady;
+}
+
 /**
  * The API key to use. Precedence (#234): a non-blank `LLM_API_KEY` environment variable
  * first, so CI, development and existing setups behave as before; then the key saved in the app.
