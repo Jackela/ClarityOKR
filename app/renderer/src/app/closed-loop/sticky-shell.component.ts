@@ -35,6 +35,8 @@ import { DraftRestoreBarComponent } from './draft-restore-bar.component';
 import {
   DraftRestoreHosts,
   sameSections,
+  deleteOrderTarget,
+  noteFocusId,
   structuralTarget,
   textEditDraftRows,
   type DraftApplyResult,
@@ -308,6 +310,15 @@ export class StickyShellComponent {
       }
       return this.editor.isEditing() && this.editor.isDirty() ? 'dirty' : 'untouched';
     }
+    if (row.kind === 'deletedKr' || row.kind === 'krOrder') {
+      return deleteOrderTarget(
+        row,
+        sameOkr
+          ? detail.objective.keyResults.filter((kr) => kr.removedAt === null).map((kr) => kr.id)
+          : null,
+        this.editor.isEditing() && this.editor.isDirty(),
+      );
+    }
     if (row.kind === 'objective' || row.kind === 'addedKr') {
       return structuralTarget(
         row,
@@ -354,7 +365,12 @@ export class StickyShellComponent {
         r.kind === 'objective' && r.okrId === okrId,
     );
     const added = rows.flatMap((r) => (r.kind === 'addedKr' && r.okrId === okrId ? r.krs : []));
-    const noteRows = krs.length + added.length + (objective ? 1 : 0);
+    const deleted = rows.flatMap((r) =>
+      r.kind === 'deletedKr' && r.okrId === okrId ? r.krIds : [],
+    );
+    const order = rows.flatMap((r) => (r.kind === 'krOrder' && r.okrId === okrId ? r.order : []));
+    const noteRows =
+      krs.length + added.length + deleted.length + order.length + (objective ? 1 : 0);
     const review = rows.find(
       (r): r is Extract<DraftRow, { kind: 'review' }> => r.kind === 'review' && r.okrId === okrId,
     );
@@ -379,12 +395,12 @@ export class StickyShellComponent {
     if (noteRows > 0) {
       if (this.tab() !== 'note') this.tab.set('note');
       await new Promise((resolve) => setTimeout(resolve, 0));
-      if (!this.note?.restoreDraft({ objective: objective?.draft, krs, added })) {
+      if (!this.note?.restoreDraft({ objective: objective?.draft, krs, added, deleted, order })) {
         if (review) this.review.draft.set(reviewBefore);
         return { ok: false };
       }
       // Focus on the first kind restored, in bar order (S3§12.3 / §12.7).
-      const focusId = objective ? 'edit-objective' : `edit-kr-${krs[0]?.krId ?? added[0].id}`;
+      const focusId = noteFocusId(objective !== undefined, krs[0]?.krId ?? added[0]?.id);
       setTimeout(() => {
         this.host.nativeElement
           .querySelector<HTMLElement>(`[id="${focusId}"]`)

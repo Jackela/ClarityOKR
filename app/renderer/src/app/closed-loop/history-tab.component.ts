@@ -194,8 +194,9 @@ const PAGE_STEP = 5;
                       @for (part of metaParts(item); track $index) {
                         <span>
                           @if (part.spoken) {
-                            <span aria-hidden="true">{{ part.text }}</span
-                            ><span class="sr-only">{{ part.spoken }}</span>
+                            <span aria-hidden="true">{{ part.text }}</span><span class="sr-only">{{
+                              part.spoken
+                            }}</span>
                           } @else {
                             @if (part.label) {
                               <span class="sr-only">{{ part.label }}</span>
@@ -216,8 +217,10 @@ const PAGE_STEP = 5;
                     </div>
                     <div class="item__meta">
                       @if (item.id === store.currentId()) {
-                        <span class="item__current">{{ copy.history.openNow }}</span
-                        ><span class="sr-only">，</span>
+                        <span class="item__current">{{ copy.history.openNow }}</span><span
+                          class="sr-only"
+                          >，</span
+                        >
                       }
                       @if (item.pinned) {
                         <span class="item__pinned" data-testid="history-pinned"

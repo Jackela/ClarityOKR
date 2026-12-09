@@ -103,7 +103,7 @@ describe('ExitConfirmComponent (spec §1.2c quit / §7a.4 restart dialog)', () =
     expect(document.querySelector('.dialog__body')!.textContent).toBe(
       [
         '向导里已经填写的内容还没有保存，退出会丢掉这些内容。',
-        '你对关键结果文字的修改还没有提交，退出会丢掉这些修改。',
+        '你对关键结果的修改还没有提交，退出会丢掉这些修改。',
         '复盘里写的内容还没有保存，退出会丢掉这些内容。',
         '本次运行的内容没有保存到文件，退出后会全部丢失。',
       ].join('\n'),

@@ -128,6 +128,8 @@ describe('AppComponent: main-window draft restore', () => {
       objective: undefined,
       krs: [{ krId: 'k9', statement: 'B', successMetric: '' }],
       added: [],
+      deleted: [],
+      order: [],
     });
   });
 
@@ -194,6 +196,8 @@ describe('AppComponent: main-window draft restore', () => {
       objective: '新目标',
       krs: [],
       added: [{ id: 'n1', statement: 'C', successMetric: '' }],
+      deleted: [],
+      order: [],
     });
     expect(focus).toHaveBeenCalled();
     (document.querySelector as jest.Mock).mockRestore();
@@ -255,7 +259,7 @@ describe('AppComponent: main-window draft restore', () => {
     const done = hosts.host()!.apply([other]);
     await jest.runAllTimersAsync();
     expect(await done).toEqual({ ok: false, cancelled: true });
-    // the confirm is the note's 「放弃未保存的修改？」 (body 「你修改的文字还没有保存。」, see the
+    // the confirm is the note's 「放弃未保存的修改？」 (body 「你对这个 OKR 的修改还没有保存。」, see the
     // note's test); the wizard input is neither asked about nor dropped
     expect(n.confirmDiscard).toHaveBeenCalledTimes(1);
     expect(component.intentControl.value).toBe('提高团队效率');

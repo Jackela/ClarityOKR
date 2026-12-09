@@ -31,6 +31,9 @@ export const COPY = {
     objectiveLine: (title: string) => `「${title}」的目标文字`,
     textEditLine: (title: string, krIndex: number) => `「${title}」第 ${krIndex} 个关键结果的文字`,
     addedKrLine: (title: string) => `「${title}」新加的关键结果`,
+    /** #119 S3§12.7z. */
+    deletedKrLine: (title: string, n: number) => `「${title}」删掉 ${n} 个关键结果的操作`,
+    krOrderLine: (title: string) => `「${title}」调整过的关键结果顺序`,
     reviewLine: (period: string) => `${period} 的复盘`,
     reviewNoPeriodLine: (title: string) => `「${title}」的复盘`,
     deletedLine: (n: number) => `另有 ${n} 条对应的内容已删除，无法恢复。`,
@@ -75,8 +78,9 @@ export const COPY = {
     krPlaceholder: '写下一个可衡量的关键结果',
     undo: '撤销',
     redo: '重做',
-    undoTitle: '撤销文字修改（Ctrl/⌘+Z）',
-    redoTitle: '重做文字修改（Ctrl/⌘+Shift+Z）',
+    /** #119: covers text, delete and order (a11y-copy.md §4.1). */
+    undoTitle: '撤销编辑（Ctrl/⌘+Z）',
+    redoTitle: '重做编辑（Ctrl/⌘+Shift+Z）',
     cancel: '取消',
     save: '保存',
     saving: '正在保存…',
@@ -88,7 +92,22 @@ export const COPY = {
     saveOverLimit: '没能保存：内容超出字数上限。',
     maxKrs: '最多 10 条关键结果',
     discardTitle: '放弃未保存的修改？',
-    discardBody: '你修改的文字还没有保存。',
+    /** #119 (a11y-copy.md §4.2): also delete / reorder, and only this OKR's edits. */
+    discardBody: '你对这个 OKR 的修改还没有保存。',
+    /** #119 §3.9b, a11y-copy.md §1–§3 and §4.3; {n} is the shown position from 1. */
+    /** #119 S3§12.7z: focus target after restoring a delete / order draft. */
+    krsHeading: '关键结果',
+    deleteKr: (n: number) => `删除关键结果 ${n}`,
+    moveUpKr: (n: number) => `上移关键结果 ${n}`,
+    moveDownKr: (n: number) => `下移关键结果 ${n}`,
+    deleteLastHint: '至少要保留 1 个关键结果',
+    firstHint: '已经是第一个关键结果',
+    lastHint: '已经是最后一个关键结果',
+    /** {n} = the place before deleting. */
+    deletedLive: (n: number) => `已删除关键结果 ${n}，保存后生效`,
+    /** {m} = the place after moving. */
+    movedUpLive: (m: number) => `已上移，现在是关键结果 ${m}`,
+    movedDownLive: (m: number) => `已下移，现在是关键结果 ${m}`,
     keepEditing: '继续编辑',
     discard: '放弃修改',
   },
@@ -454,7 +473,7 @@ export const COPY = {
     title: '重启 ClarityOKR？',
     reasons: {
       wizard: '向导里已经填写的内容还没有保存，重启会丢掉这些内容。',
-      text_edit: '你对关键结果文字的修改还没有提交，重启会丢掉这些修改。',
+      text_edit: '你对关键结果的修改还没有提交，重启会丢掉这些修改。',
       review_draft: '复盘里写的内容还没有保存，重启会丢掉这些内容。',
       memory_data: '重启后本次运行的内容会丢失。',
     },
@@ -510,7 +529,7 @@ export const COPY = {
     title: '退出 ClarityOKR？',
     reasons: {
       wizard: '向导里已经填写的内容还没有保存，退出会丢掉这些内容。',
-      text_edit: '你对关键结果文字的修改还没有提交，退出会丢掉这些修改。',
+      text_edit: '你对关键结果的修改还没有提交，退出会丢掉这些修改。',
       review_draft: '复盘里写的内容还没有保存，退出会丢掉这些内容。',
       memory_data: '本次运行的内容没有保存到文件，退出后会全部丢失。',
     },

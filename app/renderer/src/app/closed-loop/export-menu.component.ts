@@ -85,8 +85,7 @@ type MenuAction = { kind: 'export'; format: ExportFormat } | { kind: 'copy' };
               [attr.data-testid]="item.testId"
               (click)="choose(item.action)"
             >
-              <span class="export__item-title">{{ item.title }}</span
-              >&ngsp;
+              <span class="export__item-title">{{ item.title }}</span>&ngsp;
               <span class="export__item-hint">{{ item.hint }}</span>
             </button>
           }

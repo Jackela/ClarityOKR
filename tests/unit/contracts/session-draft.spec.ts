@@ -4,7 +4,9 @@ import {
   draftRowKey,
   draftsEnabled,
   filterDraftRows,
+  planKrOrder,
   restoreAction,
+  sameRelativeOrder,
   restorableWizardSteps,
   WIZARD_DRAFT_FORMAT,
   sortDraftRows,
@@ -217,5 +219,77 @@ describe('#116 S3§12.9 restorableWizardSteps (which saved wizard steps come bac
       rows: [row([{ junk: true }])],
     };
     expect(draftFileSchema.safeParse(file).success).toBe(true);
+  });
+});
+
+describe('#119 S3§12.7z delete / order draft rows (contracts)', () => {
+  const base = { version: 1, window: 'sticky', savedAt: 'x' };
+  const deleted: DraftRow = { kind: 'deletedKr', okrId: 'o1', krIds: ['k1', 'k2'] };
+  const order: DraftRow = {
+    kind: 'krOrder',
+    okrId: 'o1',
+    base: ['k1', 'k2', 'k3'],
+    order: ['k3', 'k1'],
+  };
+
+  it('both rows are valid in the draft file; empty lists and a one-item order are not', () => {
+    expect(draftFileSchema.safeParse({ ...base, rows: [deleted, order] }).success).toBe(true);
+    expect(draftFileSchema.safeParse({ ...base, rows: [{ ...deleted, krIds: [] }] }).success).toBe(
+      false,
+    );
+    expect(
+      draftFileSchema.safeParse({ ...base, rows: [{ ...order, order: ['k1'] }] }).success,
+    ).toBe(false);
+  });
+
+  it('keys per OKR, and the bar order is wizard → objective → KR text → added → delete → order → review', () => {
+    expect(draftRowKey(deleted)).toBe('deletedKr:o1');
+    expect(draftRowKey(order)).toBe('krOrder:o1');
+    const all: DraftRow[] = [
+      order,
+      {
+        kind: 'review',
+        okrId: 'o1',
+        base: { wentWell: '', fellShort: '', nextSteps: '' },
+        draft: { wentWell: 'a', fellShort: '', nextSteps: '' },
+      },
+      deleted,
+      { kind: 'addedKr', okrId: 'o1', krs: [{ id: 'n1', statement: '', successMetric: '' }] },
+      { kind: 'objective', okrId: 'o1', base: 'a', draft: 'b' },
+    ];
+    expect(sortDraftRows(all.map((row) => ({ row }))).map((r) => r.row.kind)).toEqual([
+      'objective',
+      'addedKr',
+      'deletedKr',
+      'krOrder',
+      'review',
+    ]);
+  });
+
+  describe('planKrOrder (order after the KR set changed)', () => {
+    it('kept ones in the drafted relative order, new ones last in the current order', () => {
+      expect(planKrOrder(['c', 'a', 'b'], ['a', 'b', 'c', 'd', 'e'])).toEqual([
+        'c',
+        'a',
+        'b',
+        'd',
+        'e',
+      ]);
+    });
+    it('ones no longer there are skipped', () => {
+      expect(planKrOrder(['c', 'x', 'a'], ['a', 'c'])).toEqual(['c', 'a']);
+    });
+    it('fewer than 2 kept → null (a gone row)', () => {
+      expect(planKrOrder(['c', 'x'], ['a', 'c'])).toBeNull();
+    });
+    it('drafted added ones are placed where the draft had them', () => {
+      expect(planKrOrder(['n1', 'b', 'a'], ['a', 'b', 'n1'])).toEqual(['n1', 'b', 'a']);
+    });
+  });
+
+  it('sameRelativeOrder compares only the shared ids', () => {
+    expect(sameRelativeOrder(['a', 'b', 'c'], ['a', 'x', 'c'])).toBe(true);
+    expect(sameRelativeOrder(['a', 'b', 'c'], ['c', 'a'])).toBe(false);
+    expect(sameRelativeOrder([], ['a'])).toBe(true);
   });
 });

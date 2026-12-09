@@ -3,6 +3,8 @@ import {
   draftReportSchema,
   draftSettleSchema,
   filterDraftRows,
+  planKrOrder,
+  sameRelativeOrder,
   ipcFail,
   ipcOk,
   sortDraftRows,
@@ -43,7 +45,11 @@ function liveKrs(store: DraftHandlerDeps['store'], okrId: string) {
 }
 
 /** Where a row would go back to: still there? unchanged since the draft? (S3§12.4 / §12.3) */
-export function targetState(store: DraftHandlerDeps['store'], row: DraftRow): DraftTargetState {
+export function targetState(
+  store: DraftHandlerDeps['store'],
+  row: DraftRow,
+  siblings: readonly DraftRow[] = [],
+): DraftTargetState {
   if (row.kind === 'wizard') {
     // #116: an OKR generated from this wizard session was saved after the draft (e.g. the
     // session ended between saving the OKR and closing the wizard) → void, no duplicate OKR.
@@ -60,6 +66,26 @@ export function targetState(store: DraftHandlerDeps['store'], row: DraftRow): Dr
     // Saved since the draft: the added key results are in the OKR now (#117 rule 1).
     const saved = new Set(found.objective.keyResults.map((kr) => kr.id));
     return { exists: true, unchangedSinceDraft: !row.krs.some((kr) => saved.has(kr.id)) };
+  }
+  if (row.kind === 'deletedKr') {
+    // S3§12.7z: still-active ones are restored (partial = the actual count); ones removed since
+    // (saved) are dropped silently; ones that are not in the OKR at all are gone.
+    const active = new Set(found.krs.map((kr) => kr.id));
+    const known = new Set(found.objective.keyResults.map((kr) => kr.id));
+    if (row.krIds.some((krId) => active.has(krId)))
+      return { exists: true, unchangedSinceDraft: true };
+    const anyGone = row.krIds.some((krId) => !known.has(krId));
+    return anyGone ? { exists: false } : { exists: true, unchangedSinceDraft: false };
+  }
+  if (row.kind === 'krOrder') {
+    const activeIds = found.krs.map((kr) => kr.id);
+    // The order was saved since the draft → void.
+    if (!sameRelativeOrder(row.base, activeIds))
+      return { exists: true, unchangedSinceDraft: false };
+    const form = formAfterRestore(found, row.okrId, siblings);
+    const plan = planKrOrder(row.order, form);
+    if (!plan) return { exists: false };
+    return { exists: true, unchangedSinceDraft: plan.some((id, i) => id !== form[i]) };
   }
   if (row.kind === 'textEdit') {
     const kr = found.krs.find((k) => k.id === row.krId);
@@ -84,13 +110,41 @@ export function targetState(store: DraftHandlerDeps['store'], row: DraftRow): Dr
   };
 }
 
+/**
+ * The key result ids in the form once the earlier kinds of the same draft are restored: the
+ * active ones, minus those the draft deletes, plus the drafted added ones (S3§12.7z: the order
+ * is computed last).
+ */
+function formAfterRestore(
+  found: NonNullable<ReturnType<typeof liveKrs>>,
+  okrId: string,
+  siblings: readonly DraftRow[],
+): string[] {
+  const deleted = new Set(
+    siblings.flatMap((r) => (r.kind === 'deletedKr' && r.okrId === okrId ? r.krIds : [])),
+  );
+  const added = siblings.flatMap((r) =>
+    r.kind === 'addedKr' && r.okrId === okrId ? r.krs.map((kr) => kr.id) : [],
+  );
+  return [...found.krs.map((kr) => kr.id).filter((id) => !deleted.has(id)), ...added];
+}
+
 function resolve(store: DraftHandlerDeps['store'], row: DraftRow): ResolvedDraftRow {
   const key = draftRowKey(row);
   if (row.kind === 'wizard') return { key, row };
   const found = liveKrs(store, row.okrId);
   if (!found) throw new Error('resolve() is only called for rows whose OKR exists');
-  if (row.kind === 'objective' || row.kind === 'addedKr') {
+  if (row.kind === 'objective' || row.kind === 'addedKr' || row.kind === 'krOrder') {
     return { key, row, okrTitle: found.objective.title };
+  }
+  if (row.kind === 'deletedKr') {
+    // Partial: only the ones still there are offered, {n} = their number (S3§12.7z).
+    const active = new Set(found.krs.map((kr) => kr.id));
+    return {
+      key,
+      row: { ...row, krIds: row.krIds.filter((krId) => active.has(krId)) },
+      okrTitle: found.objective.title,
+    };
   }
   if (row.kind === 'textEdit') {
     return {
@@ -130,7 +184,7 @@ export function registerDraftHandlers(ipcMain: Pick<IpcMain, 'handle'>, deps: Dr
       const loaded = deps.drafts.load(window);
       if (loaded.kind !== 'ok') return empty;
       const { valid, deletedCount, voidedCount } = filterDraftRows(loaded.rows, (row) =>
-        targetState(deps.store, row),
+        targetState(deps.store, row, loaded.rows),
       );
       if (deletedCount > 0 || voidedCount > 0) {
         Logger.info('[drafts] Rows dropped at launch', { window, deletedCount, voidedCount });

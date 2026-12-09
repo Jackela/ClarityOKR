@@ -47,6 +47,8 @@ import { UnsavedReporter } from './closed-loop/unsaved-reporter.service';
 import { DraftRestoreBarComponent } from './closed-loop/draft-restore-bar.component';
 import {
   DraftRestoreHosts,
+  deleteOrderTarget,
+  noteFocusId,
   structuralTarget,
   textEditDraftRows,
   textEditTarget,
@@ -67,7 +69,13 @@ function noteRowsOfShownOkr(rows: readonly DraftRow[], vm: { id: string } | null
       r.kind === 'objective' && !!vm && r.okrId === vm.id,
   );
   const added = rows.flatMap((r) => (r.kind === 'addedKr' && vm && r.okrId === vm.id ? r.krs : []));
-  return { krs, objective, added };
+  const deleted = rows.flatMap((r) =>
+    r.kind === 'deletedKr' && vm && r.okrId === vm.id ? r.krIds : [],
+  );
+  const order = rows.flatMap((r) =>
+    r.kind === 'krOrder' && vm && r.okrId === vm.id ? r.order : [],
+  );
+  return { krs, objective, added, deleted, order };
 }
 
 /** Focuses the element once the restored rows are rendered. */
@@ -288,6 +296,15 @@ export class AppComponent implements OnDestroy {
               : null;
           return textEditTarget(row, saved, this.editor.isEditing() && this.editor.isDirty());
         }
+        if (row.kind === 'deletedKr' || row.kind === 'krOrder') {
+          const vm = this.stickyViewModel();
+          if (!vm || vm.id !== row.okrId) return 'untouched';
+          return deleteOrderTarget(
+            row,
+            vm.keyResults.map((kr) => kr.id),
+            this.editor.isEditing() && this.editor.isDirty(),
+          );
+        }
         if (row.kind === 'objective' || row.kind === 'addedKr') {
           const vm = this.stickyViewModel();
           if (!vm || vm.id !== row.okrId) return 'untouched';
@@ -316,14 +333,22 @@ export class AppComponent implements OnDestroy {
     const wizard = rows.find((r) => r.kind === 'wizard');
     const target = rows.find(
       (r): r is Exclude<DraftRow, { kind: 'wizard' | 'review' }> =>
-        r.kind === 'textEdit' || r.kind === 'objective' || r.kind === 'addedKr',
+        r.kind === 'textEdit' ||
+        r.kind === 'objective' ||
+        r.kind === 'addedKr' ||
+        r.kind === 'deletedKr' ||
+        r.kind === 'krOrder',
     );
     if (target && this.stickyViewModel()?.id !== target.okrId) {
       const notSwitched = await this.switchToDraftOkr(target.okrId);
       if (notSwitched) return notSwitched;
     }
-    const { krs, objective, added } = noteRowsOfShownOkr(rows, this.stickyViewModel());
-    const noteRows = krs.length + added.length + (objective ? 1 : 0);
+    const { krs, objective, added, deleted, order } = noteRowsOfShownOkr(
+      rows,
+      this.stickyViewModel(),
+    );
+    const noteRows =
+      krs.length + added.length + deleted.length + order.length + (objective ? 1 : 0);
     // A note row of an OKR this window does not show cannot be put back here.
     if (target && noteRows === 0) return { ok: false };
     if (!wizard && noteRows === 0) return { ok: false };
@@ -334,7 +359,7 @@ export class AppComponent implements OnDestroy {
     const checkpoint = this.editor.checkpoint();
     if (noteRows > 0) {
       const note = this.mainNote();
-      if (!note || !note.restoreDraft({ objective: objective?.draft, krs, added }))
+      if (!note || !note.restoreDraft({ objective: objective?.draft, krs, added, deleted, order }))
         return { ok: false };
     }
     let undoWizardSteps: (() => void) | null = null;
@@ -346,7 +371,7 @@ export class AppComponent implements OnDestroy {
     focusSoon(
       wizard
         ? wizardFocus
-        : `[id="${objective ? 'edit-objective' : `edit-kr-${krs[0]?.krId ?? added[0].id}`}"]`,
+        : `[id="${noteFocusId(objective !== undefined, krs[0]?.krId ?? added[0]?.id)}"]`,
     );
     return {
       ok: true,
