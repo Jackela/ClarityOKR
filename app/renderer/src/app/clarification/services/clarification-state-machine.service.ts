@@ -51,6 +51,7 @@ export class ClarificationStateMachine {
   readonly selectionCount = this.selectors.selectionCount;
   readonly hasPrompt = this.selectors.hasPrompt;
   readonly errorMessage = this.selectors.errorMessage;
+  readonly errorKind = this.selectors.errorKind;
   readonly currentSelection = this.selectors.currentSelection;
   readonly selectedOptionIds = this.selectors.selectedOptionIds;
 

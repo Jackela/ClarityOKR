@@ -1,0 +1,154 @@
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  _electron as electron,
+  expect,
+  type ElectronApplication,
+  type Page,
+} from '@playwright/test';
+
+import { MAIN_DIST, ROOT, extraElectronArgs, getElectronEnv } from './build-check';
+import { shot } from './closed-loop';
+import { getElectronLaunchOptions } from './electron-ci';
+import { fixMainContentSize } from './main-window-size';
+import { capture } from './closed-loop';
+
+/** Shared by the #234 specs (AI service key dialog). */
+
+/** The one key the specs type: it must not show up anywhere except in the one request. */
+export const CANARY = 'sk-Kq7Zx9Vw2Jp4Hm8Rt3Bn6Gd';
+/** The key of the LLM_API_KEY environment variable in the specs that set it. */
+export const ENV_KEY = 'sk-from-env-Q1w2E3r4T5';
+
+const WRAPPER = join(ROOT, 'tests/e2e/helpers/fake-safe-storage-main.cjs');
+
+export interface LaunchOptions {
+  /** The folder of the run (the database, the profile and a fake home live in it). */
+  dir: string;
+  mockUrl: string;
+  /** Set the LLM_API_KEY environment variable (to {@link ENV_KEY}). */
+  env?: boolean;
+  /** 'fake': a safeStorage stand-in that works; 'real': what this machine has (basic_text here). */
+  encryption: 'fake' | 'real';
+}
+
+export const profileDir = (dir: string): string => join(dir, 'profile');
+export const keyFile = (dir: string): string => join(profileDir(dir), 'llm-key.bin');
+export const homeDir = (dir: string): string => join(dir, 'home');
+/** The file the old format of #233 used: the app must neither read nor change it. */
+export const oldKeyFile = (dir: string): string =>
+  join(homeDir(dir), '.clarityokr', 'llm-config.enc');
+
+/** Puts something in the key file before the app starts (what a corrupt file looks like). */
+export function seedKeyFile(dir: string, bytes: Buffer): void {
+  mkdirSync(profileDir(dir), { recursive: true });
+  writeFileSync(keyFile(dir), bytes);
+}
+
+/** The old-format file of #233, with a fixed old modification time. */
+export function seedOldFile(dir: string): { bytes: Buffer; mtimeMs: number } {
+  mkdirSync(join(homeDir(dir), '.clarityokr'), { recursive: true });
+  const bytes = Buffer.from('old-format-bytes-that-are-not-ours');
+  writeFileSync(oldKeyFile(dir), bytes);
+  return { bytes, mtimeMs: statSync(oldKeyFile(dir)).mtimeMs };
+}
+
+export interface Launched {
+  app: ElectronApplication;
+  main: Page;
+  /** Everything the main process printed and the renderer logged since the launch. */
+  logs: string[];
+}
+
+export async function launch(options: LaunchOptions): Promise<Launched> {
+  mkdirSync(options.dir, { recursive: true });
+  const ci = getElectronLaunchOptions();
+  const env = {
+    ...getElectronEnv(options.mockUrl),
+    E2E_DB_PATH: join(options.dir, 'clarityokr.db'),
+    HOME: homeDir(options.dir),
+    ...ci.env,
+  } as Record<string, string>;
+  if (options.env) env.LLM_API_KEY = ENV_KEY;
+  else delete env.LLM_API_KEY;
+  if (options.encryption === 'fake') env.E2E_REAL_MAIN = MAIN_DIST;
+  const app = await electron.launch({
+    args: [options.encryption === 'fake' ? WRAPPER : MAIN_DIST, ...extraElectronArgs(), ...ci.args],
+    cwd: ROOT,
+    env,
+  });
+  const logs: string[] = [];
+  const child = app.process();
+  child.stdout?.on('data', (data: Buffer) => logs.push(data.toString()));
+  child.stderr?.on('data', (data: Buffer) => logs.push(data.toString()));
+  const main = await app.firstWindow({ timeout: 60_000 });
+  main.on('console', (message) => logs.push(message.text()));
+  main.on('pageerror', (error) => logs.push(String(error)));
+  await main.waitForLoadState('domcontentloaded');
+  await fixMainContentSize(app, main);
+  await main.getByTestId('llm-key-entry').waitFor({ state: 'visible' });
+  return { app, main, logs };
+}
+
+/** Ends the app the way the fixtures do: no quit confirmation, wait for the process. */
+export async function stop(app: ElectronApplication): Promise<void> {
+  const child = app.process();
+  await app
+    .evaluate(({ app: electronApp }) => {
+      setImmediate(() => electronApp.exit(0));
+    })
+    .catch(() => undefined);
+  await new Promise<void>((resolve) => {
+    if (child.exitCode !== null) return resolve();
+    child.once('exit', () => resolve());
+    setTimeout(() => {
+      child.kill('SIGKILL');
+      resolve();
+    }, 15_000);
+  });
+}
+
+/** The main window's design shot (IMPL_SHOTS_DIR) and, in CI, the copy for the artifact. */
+export async function keyShot(page: Page, name: string): Promise<void> {
+  await shot(page, name);
+  const dir = process.env.LLM_KEY_SHOTS_DIR;
+  if (!dir) return;
+  mkdirSync(dir, { recursive: true });
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
+  await capture(page, join(dir, name + '.png'), name);
+}
+
+/** Every 4-character piece of the canary (and the canary itself). */
+export function canaryPieces(key = CANARY): string[] {
+  const pieces: string[] = [];
+  for (let i = 0; i + 4 <= key.length; i++) {
+    for (let j = i + 4; j <= key.length; j++) pieces.push(key.slice(i, j));
+  }
+  return pieces;
+}
+
+export function expectNoPiece(where: string, content: string | Buffer, key = CANARY): void {
+  const text = typeof content === 'string' ? content : content.toString('latin1');
+  for (const piece of canaryPieces(key)) {
+    expect(
+      text.includes(piece),
+      where + ' holds a ' + piece.length + '-character piece of the key (' + piece + ')',
+    ).toBe(false);
+  }
+}
+
+export const readKeyBytes = (dir: string): Buffer => readFileSync(keyFile(dir));
+export const keyFileExists = (dir: string): boolean => existsSync(keyFile(dir));
+
+/** Opens the dialog from the title card. */
+export async function openDialog(main: Page): Promise<void> {
+  await main.getByTestId('llm-key-entry').click();
+  await main.getByTestId('llm-key-dialog').waitFor({ state: 'visible' });
+}

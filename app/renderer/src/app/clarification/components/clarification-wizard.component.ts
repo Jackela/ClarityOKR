@@ -17,6 +17,7 @@ import {
   Output,
 } from '@angular/core';
 
+import { COPY } from '../../closed-loop/copy';
 import { ProgressIndicatorComponent } from '../../shared/components/progress-indicator.component';
 import { SkeletonComponent } from '../../shared/components/skeleton.component';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
@@ -204,16 +205,59 @@ import { ClarificationStateMachine } from '../services/clarification-state-machi
         <div class="error-container" data-testid="error-message" role="alert" aria-live="assertive">
           <div class="error-icon" aria-hidden="true">⚠️</div>
           <div class="error-content">
-            <p class="error-text">{{ state.errorMessage() }}</p>
-            <button
-              type="button"
-              class="retry-button"
-              data-testid="retry-button"
-              [attr.aria-label]="'common.retry' | translate"
-              (click)="onRetry()"
-            >
-              {{ 'common.retry' | translate }}
-            </button>
+            <p class="error-text" [class.error-text--key]="state.errorKind() === 'llm_key_missing'">
+              {{ state.errorMessage() }}
+            </p>
+            @if (state.errorKind() === 'llm_key_missing') {
+              <!-- #234 P1: no AI service key. The key button is the main action, 重试 is outlined. -->
+              <div class="error-actions">
+                <button
+                  type="button"
+                  class="retry-button key-button"
+                  data-testid="set-key-button"
+                  aria-haspopup="dialog"
+                  (click)="onSetKey($event)"
+                >
+                  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                    <circle
+                      cx="5.5"
+                      cy="10.5"
+                      r="3.2"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    />
+                    <path
+                      d="M8 8l5.5-5.5M11.5 4.5l1.8 1.8"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                  {{ keyButtonLabel }}
+                </button>
+                <button
+                  type="button"
+                  class="retry-button retry-button--outline"
+                  data-testid="retry-button"
+                  [attr.aria-label]="'common.retry' | translate"
+                  (click)="onRetry()"
+                >
+                  {{ 'common.retry' | translate }}
+                </button>
+              </div>
+            } @else {
+              <button
+                type="button"
+                class="retry-button"
+                data-testid="retry-button"
+                [attr.aria-label]="'common.retry' | translate"
+                (click)="onRetry()"
+              >
+                {{ 'common.retry' | translate }}
+              </button>
+            }
           </div>
         </div>
       }
@@ -245,6 +289,8 @@ export class ClarificationWizardComponent {
   @Output() optionSelected = new EventEmitter<string>();
   @Output() generate = new EventEmitter<void>();
   @Output() retry = new EventEmitter<void>();
+  /** #234: the key button of the 「no AI service key」 error; the element gets the focus back. */
+  @Output() setKey = new EventEmitter<HTMLElement>();
   @Output() goBack = new EventEmitter<void>();
 
   onOptionSelect(optionId: string): void {
@@ -253,6 +299,13 @@ export class ClarificationWizardComponent {
 
   onGenerate(): void {
     this.generate.emit();
+  }
+
+  readonly keyButtonLabel = COPY.llmKey.wizardButton;
+
+  onSetKey(event: Event): void {
+    const button = event.currentTarget;
+    if (button instanceof HTMLElement) this.setKey.emit(button);
   }
 
   onRetry(): void {

@@ -86,3 +86,29 @@ export function parseSetLlmKeyRequest(payload: unknown): Parsed<SetLlmKeyRequest
   }
   return { ok: true, value: { apiKey } };
 }
+
+/**
+ * Whether an error message from an LLM call says that no API key is configured (缺 key): the
+ * main process reads its configuration on use and fails with 'Invalid configuration: llm.apiKey:
+ * Required' when neither LLM_API_KEY nor a readable saved key exists. A saved key that cannot be
+ * decrypted (E) ends up here too. The renderer shows its own sentence for it, never the raw text.
+ */
+export function isLlmKeyMissingMessage(message: string): boolean {
+  return /Invalid configuration:[^]*\bllm\.apiKey\b/.test(message);
+}
+
+/**
+ * Reads a reply of the three key channels. Strict on purpose: exactly the four fields of
+ * {@link LlmKeyStatus} with the right types; anything else (an extra field could carry a key or an
+ * error text) is rejected as null.
+ */
+export function readLlmKeyStatus(value: unknown): LlmKeyStatus | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  if (Object.keys(record).sort().join(',') !== 'canStore,decryptFailed,set,source') return null;
+  const { set, source, decryptFailed, canStore } = record;
+  if (typeof set !== 'boolean' || typeof decryptFailed !== 'boolean') return null;
+  if (typeof canStore !== 'boolean') return null;
+  if (source !== null && source !== 'env' && source !== 'app') return null;
+  return { set, source, decryptFailed, canStore };
+}

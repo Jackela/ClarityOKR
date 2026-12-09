@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- 可以在应用里设置 AI 服务密钥（[#234](https://github.com/Jackela/ClarityOKR/issues/234)）：主窗口标题卡新增「AI 服务密钥」入口，向导遇到「缺 key」时报错卡片里也有「设置 AI 服务密钥」按钮。密钥经系统加密（Electron safeStorage）后保存在这台电脑上，不回传到界面、不写入日志；环境变量 `LLM_API_KEY` 仍然优先，应用里保存的那份作为后备。这台电脑不能加密时不会改用明文保存（只能用环境变量）；已保存的密钥读不出来时按「缺 key」处理，可以在对话框里「清除」。旧的 `~/.clarityokr/llm-config.enc` 不读也不改
+
 ## [0.3.9] - 2026-12-08
 
 ### Fixed

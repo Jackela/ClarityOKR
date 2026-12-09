@@ -45,6 +45,8 @@ export type StateAction =
 export interface ErrorInfo {
   message: string;
   recoverable: boolean;
+  /** #234: the error is 「no AI service key」: the wizard offers the key dialog next to 重试. */
+  kind?: 'llm_key_missing';
 }
 
 /**

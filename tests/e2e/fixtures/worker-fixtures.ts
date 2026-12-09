@@ -42,7 +42,13 @@ interface MockServerFixture {
   url: string;
   port: number;
   setResponses: (config: MockResponseConfig) => Promise<void>;
-  getRequestLog: () => Array<{ method: string; url: string; body: unknown; timestamp: number }>;
+  getRequestLog: () => Array<{
+    method: string;
+    url: string;
+    body: unknown;
+    timestamp: number;
+    authorization?: string;
+  }>;
 }
 
 /**
