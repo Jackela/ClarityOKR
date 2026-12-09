@@ -71,16 +71,8 @@ export function insertNewObjective(
   return id;
 }
 
-/**
- * Body of `OkrStore.syncObjective` before the pin and read-back: validates, then creates or
- * updates the objective and reconciles its key results in one transaction. Returns whether the
- * objective already existed.
- */
-export function upsertSyncedObjective(
-  db: Database,
-  input: SyncObjectiveInput,
-  timestamp: () => string,
-): boolean {
+/** Rejects an empty title or key result, a malformed period and duplicate key result ids. */
+function validateSyncInput(input: SyncObjectiveInput): void {
   if (input.title.trim().length === 0) {
     throw new ValidationError('Objective must not be empty');
   }
@@ -92,75 +84,98 @@ export function upsertSyncedObjective(
       throw new ValidationError('Key result must not be empty');
     }
   }
-  const ids = new Set(input.keyResults.map((kr) => kr.id));
-  if (ids.size !== input.keyResults.length) {
+  if (new Set(input.keyResults.map((kr) => kr.id)).size !== input.keyResults.length) {
     throw new ValidationError('Key result ids must be unique');
   }
+}
 
+/** Updates the title (and the period when given) of an existing objective, or inserts it. */
+function upsertObjectiveRow(
+  db: Database,
+  input: SyncObjectiveInput,
+  exists: boolean,
+  at: string,
+): void {
+  if (exists) {
+    db.prepare('UPDATE objectives SET title = ?, updated_at = ? WHERE id = ?').run(
+      input.title,
+      at,
+      input.id,
+    );
+    if (input.period !== undefined) {
+      db.prepare('UPDATE objectives SET period = ? WHERE id = ?').run(input.period, input.id);
+    }
+    return;
+  }
+  db.prepare(
+    `INSERT INTO objectives (id, title, period, pinned, source_session_id, created_at, updated_at)
+         VALUES (?, ?, ?, 0, ?, ?, ?)`,
+  ).run(
+    input.id,
+    input.title,
+    input.period ?? null,
+    input.sourceSessionId ?? null,
+    input.createdAt ?? at,
+    at,
+  );
+}
+
+/**
+ * Reconciles the objective's key results with the input by id: known ones are updated (and
+ * restored), new ids are inserted unset, and existing ones missing from the input are marked
+ * removed unless they already are.
+ */
+function reconcileKeyResults(db: Database, input: SyncObjectiveInput, at: string): void {
+  const rows = db
+    .prepare('SELECT * FROM key_results WHERE objective_id = ?')
+    .all(input.id) as KeyResultRow[];
+  const known = new Map(rows.map((row) => [row.id, row]));
+  const update = db.prepare(
+    `UPDATE key_results SET position = ?, statement = ?, success_metric = ?, removed_at = NULL, updated_at = ?
+     WHERE id = ?`,
+  );
+  const insert = db.prepare(
+    `INSERT INTO key_results
+       (id, objective_id, position, statement, success_metric, progress, status, removed_at, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, NULL, 'not_started', NULL, ?, ?)`,
+  );
+  input.keyResults.forEach((kr, index) => {
+    const metric = normalizeSuccessMetric(kr.successMetric);
+    if (known.has(kr.id)) {
+      update.run(index, kr.statement, metric, at, kr.id);
+    } else {
+      insert.run(kr.id, input.id, index, kr.statement, metric, at, at);
+    }
+  });
+  const ids = new Set(input.keyResults.map((kr) => kr.id));
+  for (const row of rows) {
+    if (!ids.has(row.id) && row.removed_at === null) {
+      db.prepare('UPDATE key_results SET removed_at = ?, updated_at = ? WHERE id = ?').run(
+        at,
+        at,
+        row.id,
+      );
+    }
+  }
+}
+
+/**
+ * Body of `OkrStore.syncObjective` before the pin and read-back: validates, then creates or
+ * updates the objective and reconciles its key results in one transaction. Returns whether the
+ * objective already existed.
+ */
+export function upsertSyncedObjective(
+  db: Database,
+  input: SyncObjectiveInput,
+  timestamp: () => string,
+): boolean {
+  validateSyncInput(input);
   const at = timestamp();
   const existing = db.prepare('SELECT * FROM objectives WHERE id = ?').get(input.id) as
     ObjectiveRow | undefined;
   db.transaction(() => {
-    if (existing) {
-      db.prepare('UPDATE objectives SET title = ?, updated_at = ? WHERE id = ?').run(
-        input.title,
-        at,
-        input.id,
-      );
-      if (input.period !== undefined) {
-        db.prepare('UPDATE objectives SET period = ? WHERE id = ?').run(input.period, input.id);
-      }
-    } else {
-      db.prepare(
-        `INSERT INTO objectives (id, title, period, pinned, source_session_id, created_at, updated_at)
-         VALUES (?, ?, ?, 0, ?, ?, ?)`,
-      ).run(
-        input.id,
-        input.title,
-        input.period ?? null,
-        input.sourceSessionId ?? null,
-        input.createdAt ?? at,
-        at,
-      );
-    }
-
-    const rows = db
-      .prepare('SELECT * FROM key_results WHERE objective_id = ?')
-      .all(input.id) as KeyResultRow[];
-    const known = new Map(rows.map((row) => [row.id, row]));
-    const update = db.prepare(
-      `UPDATE key_results SET position = ?, statement = ?, success_metric = ?, removed_at = NULL, updated_at = ?
-     WHERE id = ?`,
-    );
-    const insert = db.prepare(
-      `INSERT INTO key_results
-       (id, objective_id, position, statement, success_metric, progress, status, removed_at, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, NULL, 'not_started', NULL, ?, ?)`,
-    );
-    input.keyResults.forEach((kr, index) => {
-      if (known.has(kr.id)) {
-        update.run(index, kr.statement, normalizeSuccessMetric(kr.successMetric), at, kr.id);
-      } else {
-        insert.run(
-          kr.id,
-          input.id,
-          index,
-          kr.statement,
-          normalizeSuccessMetric(kr.successMetric),
-          at,
-          at,
-        );
-      }
-    });
-    for (const row of rows) {
-      if (!ids.has(row.id) && row.removed_at === null) {
-        db.prepare('UPDATE key_results SET removed_at = ?, updated_at = ? WHERE id = ?').run(
-          at,
-          at,
-          row.id,
-        );
-      }
-    }
+    upsertObjectiveRow(db, input, existing !== undefined, at);
+    reconcileKeyResults(db, input, at);
   })();
   return existing !== undefined;
 }
