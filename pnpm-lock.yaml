@@ -8,7 +8,6 @@ overrides:
   glob@>=9.0.0 <14.0.2: ^14.0.2
   minimatch@>=7.0.0 <11.0.1: ^11.0.1
   tar@<8.1.5: ^8.1.5
-  ws@>=8.0.0 <8.23.1: ^8.23.1
 
 patchedDependencies:
   node-gyp@12.4.0:
