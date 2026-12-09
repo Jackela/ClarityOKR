@@ -1,8 +1,9 @@
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   _electron as electron,
   expect,
+  test,
   type ElectronApplication,
   type Page,
 } from '@playwright/test';
@@ -11,6 +12,7 @@ import { MAIN_DIST, ROOT, extraElectronArgs, getElectronEnv } from './build-chec
 import { shot } from './closed-loop';
 import { getElectronLaunchOptions } from './electron-ci';
 import { fixMainContentSize } from './main-window-size';
+import { collectSourceCoverage } from './source-coverage';
 import { capture } from './closed-loop';
 
 /** Shared by the #234 specs (AI service key dialog). */
@@ -90,8 +92,48 @@ export async function launch(options: LaunchOptions): Promise<Launched> {
   return { app, main, logs };
 }
 
+type Counters = Record<string, { s: Record<string, number>; f: Record<string, number>; b: Record<string, number[]> }>;
+
+/** Adds the counters of one Electron run to those of an earlier run in the same test. */
+function addCounters(into: Counters, from: Counters): Counters {
+  for (const [file, data] of Object.entries(from)) {
+    const target = into[file];
+    if (!target) {
+      into[file] = data;
+      continue;
+    }
+    for (const [id, n] of Object.entries(data.s)) target.s[id] = (target.s[id] ?? 0) + n;
+    for (const [id, n] of Object.entries(data.f)) target.f[id] = (target.f[id] ?? 0) + n;
+    for (const [id, counts] of Object.entries(data.b)) {
+      const sum = target.b[id] ?? counts.map(() => 0);
+      target.b[id] = counts.map((n, i) => (sum[i] ?? 0) + n);
+    }
+  }
+  return into;
+}
+
+/**
+ * The coverage build needs one capture per test (remap-source-coverage.mjs). These specs start
+ * the app several times, so every run is added to the test's single source-coverage.json.
+ */
+async function captureCoverage(app: ElectronApplication): Promise<void> {
+  if (process.env.E2E_COVERAGE !== 'true') return;
+  const output = test.info().outputPath('source-coverage.json');
+  const part = output + '.part';
+  await collectSourceCoverage(app, part);
+  const current = JSON.parse(readFileSync(part, 'utf8')) as { main: Counters; windows: unknown[] };
+  rmSync(part);
+  if (existsSync(output)) {
+    const earlier = JSON.parse(readFileSync(output, 'utf8')) as typeof current;
+    current.main = addCounters(earlier.main, current.main);
+    current.windows = [...earlier.windows, ...current.windows];
+  }
+  writeFileSync(output, JSON.stringify(current));
+}
+
 /** Ends the app the way the fixtures do: no quit confirmation, wait for the process. */
 export async function stop(app: ElectronApplication): Promise<void> {
+  await captureCoverage(app);
   const child = app.process();
   await app
     .evaluate(({ app: electronApp }) => {
