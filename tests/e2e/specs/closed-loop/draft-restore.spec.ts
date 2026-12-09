@@ -19,6 +19,7 @@ import { fixMainContentSize } from '../../helpers/main-window-size';
 import { capture, mockFor, setTheme, shot } from '../../helpers/closed-loop';
 import { forceClick, waitForElement } from '../../helpers/native-dom';
 import { ClarificationPage, waitForStickyWindow } from '../../page-objects';
+import { draftIpcLog, latestDraftKinds, stickySenderId } from '../../helpers/draft-ipc-log';
 
 /**
  * #110 (new-1, spec S3§12) against the real main process: unsaved text edit + review input is
@@ -194,7 +195,10 @@ test.describe('S3§12 session-end draft restore (#110)', () => {
     // Windows asks to end the session: the main process writes the drafts (no dialog, no wait)
     const profile = join(dirname(testInfo.outputPath('clarityokr.db')), 'profile');
     const stickyFile = join(profile, 'drafts', 'sticky.json');
-    await sticky.waitForTimeout(1500); // the reports reach the main process
+    // the reports reach the main process: the sticky window's two rows and the main window's one
+    await expect
+      .poll(() => latestDraftKinds(electronApp))
+      .toEqual([['review', 'textEdit'], ['textEdit']]);
     // one app-wide handler: every window gets the event, the drafts are written once
     await electronApp.evaluate(({ BrowserWindow }) => {
       for (const w of BrowserWindow.getAllWindows()) w.emit('query-session-end');
@@ -368,8 +372,11 @@ test.describe('S3§12 session-end draft restore (#110)', () => {
         // rolled back: the goal is unchanged and 开始澄清 stays off
         await expect(c.main.getByTestId('intent-input')).toHaveValue('');
         await expect(c.main.getByTestId('start-clarification')).toBeDisabled();
-        // and its validation state: no 「请输入至少3个字符」 hint
-        await c.main.waitForTimeout(300);
+        // and its validation state: untouched, so no 「请输入至少3个字符」 hint (shown only when
+        // the control is invalid AND touched)
+        const intent = c.main.getByTestId('intent-input');
+        await expect(intent).toHaveClass(/\bng-untouched\b/);
+        await expect(intent).toHaveAttribute('aria-invalid', 'false');
         await expect(c.main.locator('#intent-error')).toHaveCount(0);
         await expect(c.main.getByText('请输入至少3个字符')).toHaveCount(0);
         await both(c.main, 'S3-05-restore-failed');
@@ -420,7 +427,13 @@ test.describe('S3§12 session-end draft restore (#110)', () => {
       // the bar is only in the window that owns the draft
       const s = await openStickyOf(e.app, okrId);
       await s.getByTestId('kr-list').waitFor({ state: 'visible' });
-      await s.waitForTimeout(1000);
+      // the sticky window asked for its draft and was given none, so its bar can never appear
+      const stickyId = await stickySenderId(e.app);
+      await expect
+        .poll(async () =>
+          (await draftIpcLog(e.app)).gets.filter((g) => g.senderId === stickyId).map((g) => g.rows),
+        )
+        .toEqual([0]);
       await expect(s.getByTestId('draft-bar')).toHaveCount(0);
       await e.main.bringToFront();
       await e.main.getByTestId('draft-restore').focus();
@@ -791,7 +804,14 @@ test.describe('S3§12.9 restored wizard continues its real session (#116)', () =
     // Windows ends the session: the main process writes the wizard draft
     const first = dirname(testInfo.outputPath('clarityokr.db'));
     const mainFile = join(first, 'profile', 'drafts', 'main.json');
-    await mainWindow.waitForTimeout(1500);
+    // the wizard's three answered steps reached the main process
+    await expect
+      .poll(async () =>
+        (await draftIpcLog(electronApp)).reports
+          .flatMap((r) => r.rows)
+          .some((row) => row.kind === 'wizard' && row.steps?.length === 3),
+      )
+      .toBe(true);
     await electronApp.evaluate(({ BrowserWindow }) => {
       for (const w of BrowserWindow.getAllWindows()) w.emit('query-session-end');
     });
@@ -823,8 +843,7 @@ test.describe('S3§12.9 restored wizard continues its real session (#116)', () =
       await a.main.getByTestId('draft-restore').click();
       await expect(a.main.getByTestId('prompt-question')).toContainText('第 3 个问题');
       await expectQuestionCounter(a.main, 3);
-      // restoring asked the model nothing
-      await a.main.waitForTimeout(1000);
+      // restoring asked the model nothing (checked again below: answering adds exactly one)
       expect(mockServer.getRequestLog().length).toBe(before);
       await a.main.getByTestId('clarification-option').nth(2).click();
       await expect(a.main.getByTestId('prompt-question')).toContainText('第 4 个问题', {

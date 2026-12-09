@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Internal
 
+- E2E：去掉最后 6 处固定等待（`waitForTimeout`），改为等待条件。会话结束草稿测试改为等主进程确实收到各窗口的草稿上报（新增仅 E2E 模式加载的 test-mode 钩子 `getDraftIpcLog`，包装已注册的 `app:report-draft` / `app:draft-get` 处理器，记录上报内容与答复行数；`draft-handlers.ts` 为此记下注册的处理器，与 review-handoff 的做法相同）；便签窗口「没有草稿条」改为等它的 `app:draft-get` 答复为 0 行；恢复失败后的校验状态改为直接断言输入框 `ng-untouched` / `aria-invalid=false`；「恢复不请求模型」去掉 1 秒等待（随后的 +1 断言已覆盖）；错误提示「不会自动消失」改用 Playwright 受控时钟快进 10 秒（超过 8 秒 / 5 秒的自动关闭时间）。
 - 文档：新增 `docs/manual-device-checklist.md`，列出发版前仍需在真机上确认的项目（macOS 托盘菜单、Windows 托盘右键菜单、托盘图标外观、Linux 托盘、真正无托盘的桌面、真实注销 / 关机、SmartScreen、Gatekeeper、代码签名与公证）及各自不能在 GitHub 托管机器上自动化的原因，并列出已自动化的项；取代 [#200](https://github.com/Jackela/ClarityOKR/issues/200) 的跟踪。签名证书只列出，不购买、不注册。
 - 清理契约里的遗留字段（[#250](https://github.com/Jackela/ClarityOKR/issues/250)）：删除从未写入的 `manualEdits`（`ManualEditRecord`，编辑历史已在 #29 停用，由进度和复盘记录取代）与没有任何处理器、preload 或界面调用的 `clarityokr:session:persist`（`SESSION_PERSIST`，会话由主进程的 SQLite 仓库保存）。连带删除主进程的空实现 `recordEdit`、未使用的 `DatabaseRow`，界面上自 #29 起不可能出现的「含手动修改」标签及其中英文文案，以及 E2E 里清理旧 JSON 持久化文件的辅助函数（E2E 早已用每个测试独立的 `E2E_DB_PATH`）。旧数据里带 `manualEdits` 的对象仍可解析，该字段会被忽略。E2E 254 张截图与 main 逐像素相同。
 - 依赖：Angular 框架组 22.3.0 → 22.3.2（`@angular/animations`、`common`、`compiler`、`core`、`forms`、`platform-browser` 与 `compiler-cli` 一起升级；`@angular/cli` / `@angular/build` 最新仍是 22.3.0）。界面截图 254 张与 main 逐像素相同；安装包 `app.asar` 只有界面打包产物 `app/renderer/dist/main.js` 变化。

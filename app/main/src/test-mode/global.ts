@@ -1,6 +1,7 @@
 import { Logger } from '../core/logger.js';
 import type { TestModeDependencies } from './types.js';
 import { TestMode } from './test-mode-impl.js';
+import { installDraftIpcLogHook } from './draft-ipc-log.js';
 import { installReviewSaveHoldHook } from './review-save-hold.js';
 import { installTakeReviewCountHook } from './take-review-count.js';
 
@@ -17,6 +18,7 @@ export function initializeTestMode(deps: TestModeDependencies): TestMode {
     if (process.env.E2E_TEST) {
       installReviewSaveHoldHook();
       installTakeReviewCountHook();
+      installDraftIpcLogHook();
     }
     Logger.info('[testMode] Exposed to global.testMode for E2E access');
   }
