@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 
-import { test, expect, cleanupPersistenceFiles } from '../../fixtures';
+import { test, expect } from '../../fixtures';
 import {
   axe,
   expectDialogCentred,
@@ -19,10 +19,6 @@ interface SqliteLike {
   prepare: (sql: string) => { run: (...args: unknown[]) => { changes: number } };
   close: () => void;
 }
-
-test.beforeEach(async () => {
-  await cleanupPersistenceFiles();
-});
 
 test.describe('closed loop: review tab and text edit (D1b-1)', () => {
   test('review: empty → limit error → leave confirm → save → persisted, with axe in both themes', async ({

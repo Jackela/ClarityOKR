@@ -72,14 +72,6 @@ export const keyResultSchema = z
   })
   .strict();
 
-export const manualEditRecordSchema = z.object({
-  id: z.string().min(1),
-  fieldPath: z.string().min(1),
-  previousValue: z.string(),
-  newValue: z.string(),
-  editedAt: z.string().datetime(),
-});
-
 // z.object() strips unknown keys, so a stored or imported document that still
 // carries leftover fields from earlier shapes will parse and not fail.
 export const okrDocumentSchema = z.object({
@@ -89,7 +81,6 @@ export const okrDocumentSchema = z.object({
   sourceSessionId: z.string().min(1),
   generatedAt: z.string().datetime(),
   lastEditedAt: z.string().datetime().nullable().optional(),
-  manualEdits: z.array(manualEditRecordSchema),
 });
 
 export const userActionLogEntrySchema = z.object({
@@ -111,12 +102,6 @@ export const generateOKRResponseSchema = z.object({
   session: clarificationSessionSchema,
 });
 
-
-export const persistClarificationRequestSchema = z.object({
-  session: clarificationSessionSchema,
-  okr: okrDocumentSchema.optional().nullable(),
-});
-
 export const clipboardExportRequestSchema = z.object({
   okrId: z.string().min(1),
 });
@@ -126,7 +111,7 @@ export const clipboardExportResultSchema = z.object({
   copiedAt: z.string().datetime(),
 });
 
-/** Editable fields only; main owns session identity, timestamps, and edit history. */
+/** Editable fields only; main owns session identity and timestamps. */
 export const updateOKRRequestSchema = okrDocumentSchema.pick({
   id: true,
   objective: true,
