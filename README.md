@@ -189,16 +189,17 @@ Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md). Every PR needs a CHANGELO
 
 ## Documentation
 
-| Document                                                       | Contents                                          |
-| -------------------------------------------------------------- | ------------------------------------------------- |
-| [quickstart.md](quickstart.md)                                 | Developer setup in more detail                    |
-| [docs/architecture.md](docs/architecture.md)                   | Processes, modules, IPC, persistence              |
-| [docs/ci.md](docs/ci.md)                                       | CI checks, coverage gates, running checks locally |
-| [docs/release.md](docs/release.md)                             | How releases are built and verified               |
-| [docs/troubleshooting.md](docs/troubleshooting.md)             | Common problems; data and log locations           |
-| [docs/build-troubleshooting.md](docs/build-troubleshooting.md) | Build and native-module problems                  |
-| [CHANGELOG.md](CHANGELOG.md)                                   | What changed in each version                      |
-| [SECURITY.md](SECURITY.md)                                     | Reporting a vulnerability                         |
+| Document                                                           | Contents                                                |
+| ------------------------------------------------------------------ | ------------------------------------------------------- |
+| [quickstart.md](quickstart.md)                                     | Developer setup in more detail                          |
+| [docs/architecture.md](docs/architecture.md)                       | Processes, modules, IPC, persistence                    |
+| [docs/ci.md](docs/ci.md)                                           | CI checks, coverage gates, running checks locally       |
+| [docs/release.md](docs/release.md)                                 | How releases are built and verified                     |
+| [docs/troubleshooting.md](docs/troubleshooting.md)                 | Common problems; data and log locations                 |
+| [docs/build-troubleshooting.md](docs/build-troubleshooting.md)     | Build and native-module problems                        |
+| [docs/manual-device-checklist.md](docs/manual-device-checklist.md) | What to check by hand on real machines before a release |
+| [CHANGELOG.md](CHANGELOG.md)                                       | What changed in each version                            |
+| [SECURITY.md](SECURITY.md)                                         | Reporting a vulnerability                               |
 
 ## License
 
