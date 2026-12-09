@@ -820,25 +820,22 @@ export class LlmKeyDialogComponent implements AfterViewInit, OnDestroy {
     this.actionError.set('');
     const outcome = await this.store.save(checked.value.apiKey);
     this.busy.set(false);
-    switch (outcome.kind) {
-      case 'ok':
-        this.resetInput();
-        this.store.close();
-        return;
-      case 'invalid':
-        this.fieldError.set(outcome.reason);
-        this.focusElement(this.input);
-        return;
-      case 'unavailable':
-      case 'unreadable':
-        // D or E / C+E now: nothing was written, and the typed text is not kept.
-        this.resetInput();
-        this.replacing.set(false);
-        this.actionError.set('');
-        this.focusAfterRender(() => this.clearButton ?? this.secondaryButton);
-        return;
-      default:
-        this.actionError.set(this.c.saveFailed);
+    // An if chain, not a switch: the coverage build instruments empty fall-through cases,
+    // which then fail noFallthroughCasesInSwitch.
+    if (outcome.kind === 'ok') {
+      this.resetInput();
+      this.store.close();
+    } else if (outcome.kind === 'invalid') {
+      this.fieldError.set(outcome.reason);
+      this.focusElement(this.input);
+    } else if (outcome.kind === 'unavailable' || outcome.kind === 'unreadable') {
+      // D or E / C+E now: nothing was written, and the typed text is not kept.
+      this.resetInput();
+      this.replacing.set(false);
+      this.actionError.set('');
+      this.focusAfterRender(() => this.clearButton ?? this.secondaryButton);
+    } else {
+      this.actionError.set(this.c.saveFailed);
     }
   }
 
