@@ -25,7 +25,6 @@ const okr: OKRDocument = {
   sourceSessionId: 'synthetic-session',
   generatedAt: '2026-01-01T00:00:00.000Z',
   lastEditedAt: null,
-  manualEdits: [],
 };
 
 describe('Actual TestMode with session manager and SQLite persistence', () => {

@@ -1,6 +1,6 @@
 import type { ElectronApplication } from '@playwright/test';
 
-import { test, expect, cleanupPersistenceFiles } from '../../fixtures';
+import { test, expect } from '../../fixtures';
 import { openSticky } from '../../helpers/closed-loop';
 
 /**
@@ -57,10 +57,6 @@ async function dropTray(electronApp: ElectronApplication): Promise<void> {
     hooks.dropTray();
   });
 }
-
-test.beforeEach(async () => {
-  await cleanupPersistenceFiles();
-});
 
 test('#200 Dock click (`activate`) brings the hidden sticky note back', async ({
   electronApp,
