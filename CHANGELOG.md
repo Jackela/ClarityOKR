@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Internal
 
+- 依赖：Angular 框架组 22.3.0 → 22.3.2（`@angular/animations`、`common`、`compiler`、`core`、`forms`、`platform-browser` 与 `compiler-cli` 一起升级；`@angular/cli` / `@angular/build` 最新仍是 22.3.0）。界面截图 254 张与 main 逐像素相同；安装包 `app.asar` 只有界面打包产物 `app/renderer/dist/main.js` 变化。
 - 依赖安全（仅测试工具）：删除 `pnpm.overrides` 中的 `ws@>=8.0.0 <8.23.1` → `^8.23.1`。唯一的使用方 `jsdom` 26（经 `jest-environment-jsdom` / `jest-preset-angular`）声明 `ws ^8.18.0`，不带这条 override 时 lockfile 与无 lockfile 全量重新解析都得到已修复的 ws 8.23.1，`audit:security` 结果不变（0 high / 0 critical）。若将来有使用方把 ws 钉在 8.23.1 以下，`audit:security` 会以 high 拦下，届时恢复（[#204](https://github.com/Jackela/ClarityOKR/issues/204)）。
 
 ## [0.3.9] - 2026-12-08
