@@ -12,6 +12,7 @@ module.exports = {
     // #151: so untested contracts files are reported (with zero coverage) too
     '<rootDir>/packages/contracts/src',
     '<rootDir>/tests/unit/clarification',
+    '<rootDir>/tests/unit/config',
     '<rootDir>/tests/unit/contracts',
     '<rootDir>/tests/unit/core',
     '<rootDir>/tests/unit/okr-sticky',
