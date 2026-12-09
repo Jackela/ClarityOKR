@@ -22,7 +22,10 @@
  * still only hides, which is N15's tray check), `activate` (what a macOS Dock click sends) brings
  * the hidden sticky note back, and launching the installed executable a second time hands over
  * to the running app (OS single-instance lock): the new process exits with code 0 and the
- * sticky note is shown. Windows only, a third run: an unsaved review edit, then
+ * sticky note is shown. Real OS input (#200, see os-input.ts): on macOS the tray icon is in the
+ * menu bar and a real click on the Dock icon shows the hidden sticky note; on Windows a real left
+ * click on the notification-area icon does; macOS then quits two more runs with a real ⌘Q key
+ * press and with the Dock menu's Quit (exit code 0, database intact). Windows only, a third run: an unsaved review edit, then
  * `query-session-end` + `session-end` (log off / shut down, N16 / N22) → the app exits with
  * code 0 without the confirmation, the edit is kept as a draft (#110) and the database is intact.
  *
@@ -48,6 +51,13 @@ import type { MockResponseConfig } from '@clarityokr/contracts';
 
 import { SimpleMockServer } from '../helpers/simple-mock-server';
 import { ClarificationPage } from '../page-objects';
+import {
+  macClickDockIcon,
+  macDockMenuQuit,
+  macPressCommandQ,
+  macStatusItemCount,
+  winClickTrayIcon,
+} from './os-input';
 
 const EXECUTABLE = process.env.SMOKE_APP_EXECUTABLE ?? '';
 const USER_DATA = process.env.SMOKE_USER_DATA_DIR ? resolve(process.env.SMOKE_USER_DATA_DIR) : '';
@@ -203,9 +213,11 @@ async function listedTitles(page: Page): Promise<string[]> {
  *   macOS Dock 「退出」 and a log out / shut down do (#199);
  * - `session-end`: Windows' `query-session-end` then `session-end` on every window (log off /
  *   shut down, N16), then the quit the end of the session brings:
- *   the app quits without the confirmation even with unsaved edits (N22).
+ *   the app quits without the confirmation even with unsaved edits (N22);
+ * - `command-q` (macOS): a real ⌘Q key press from the OS (System Events), #200;
+ * - `dock-quit` (macOS): the real Dock icon menu's Quit (System Events), #200 / #199.
  */
-type QuitVia = 'menu' | 'external' | 'session-end';
+type QuitVia = 'menu' | 'external' | 'session-end' | 'command-q' | 'dock-quit';
 
 /**
  * Quits (see `QuitVia`) and waits for the process to end with exit code 0. Nothing is unsaved
@@ -219,29 +231,39 @@ async function quit(launched: Launched, via: QuitVia): Promise<void> {
     if (child.exitCode !== null) done(child.exitCode);
     else child.once('exit', (code) => done(code));
   });
-  const what = { menu: '「退出」', external: 'app.quit()', 'session-end': 'session end' }[via];
+  const what = {
+    menu: '「退出」',
+    external: 'app.quit()',
+    'session-end': 'session end',
+    'command-q': 'a real ⌘Q',
+    'dock-quit': 'the Dock menu Quit',
+  }[via];
   const clicked =
-    via === 'external'
-      ? await launched.app.evaluate(({ app }) => {
-          // after this evaluate has answered: the quit ends the process
-          setTimeout(() => app.quit(), 0);
-          return true;
-        })
-      : via === 'session-end'
-        ? await launched.app.evaluate(({ app, BrowserWindow }) => {
-            // what Windows sends to every top-level window on log off / shut down:
-            // WM_QUERYENDSESSION, then WM_ENDSESSION
-            const windows = BrowserWindow.getAllWindows();
-            setTimeout(() => {
-              for (const w of windows) w.emit('query-session-end');
-              for (const w of windows) w.emit('session-end');
-              // then the session's end closes the app (Windows ends the process); with the
-              // gate opened by `session-end` this quit is not held for the confirmation
-              app.quit();
-            }, 0);
-            return windows.length > 0;
-          })
-        : await clickMenuQuit(launched);
+    via === 'command-q'
+      ? (macPressCommandQ(), true)
+      : via === 'dock-quit'
+        ? macDockMenuQuit().length > 0
+        : via === 'external'
+          ? await launched.app.evaluate(({ app }) => {
+              // after this evaluate has answered: the quit ends the process
+              setTimeout(() => app.quit(), 0);
+              return true;
+            })
+          : via === 'session-end'
+            ? await launched.app.evaluate(({ app, BrowserWindow }) => {
+                // what Windows sends to every top-level window on log off / shut down:
+                // WM_QUERYENDSESSION, then WM_ENDSESSION
+                const windows = BrowserWindow.getAllWindows();
+                setTimeout(() => {
+                  for (const w of windows) w.emit('query-session-end');
+                  for (const w of windows) w.emit('session-end');
+                  // then the session's end closes the app (Windows ends the process); with the
+                  // gate opened by `session-end` this quit is not held for the confirmation
+                  app.quit();
+                }, 0);
+                return windows.length > 0;
+              })
+            : await clickMenuQuit(launched);
   expect(clicked, via === 'menu' ? 'application menu has 「退出」' : `${what} scheduled`).toBe(
     true,
   );
@@ -497,6 +519,29 @@ async function checkShell(launched: Launched, mockUrl: string, shots: string): P
     .poll(() => stickyVisible(launched.app), { message: 'activate shows the sticky note' })
     .toBe(true);
 
+  // real OS input (#200): the OS shows the tray icon, and a real click brings the sticky back
+  if (process.platform === 'darwin') {
+    // the status item in the menu bar, then a real click on the Dock icon
+    facts.macStatusItems = macStatusItemCount();
+    expect(facts.macStatusItems, 'the tray icon is in the macOS menu bar').toBe(1);
+    await hideStickyWindow(launched.app);
+    await expect.poll(() => stickyVisible(launched.app)).toBe(false);
+    macClickDockIcon();
+    await expect
+      .poll(() => stickyVisible(launched.app), { message: 'a Dock click shows the sticky note' })
+      .toBe(true);
+  } else if (process.platform === 'win32') {
+    // the icon in the notification area (or its hidden-icons flyout), then a real left click
+    await hideStickyWindow(launched.app);
+    await expect.poll(() => stickyVisible(launched.app)).toBe(false);
+    facts.winTrayClick = winClickTrayIcon();
+    await expect
+      .poll(() => stickyVisible(launched.app), {
+        message: 'a left click on the tray icon shows the sticky note',
+      })
+      .toBe(true);
+  }
+
   // a second launch of the installed executable: hands over and exits 0; the sticky note shows
   await hideStickyWindow(launched.app);
   await expect.poll(() => stickyVisible(launched.app)).toBe(false);
@@ -651,6 +696,18 @@ test('installed app: fresh profile → OKR, progress, review → quit → relaun
       await expect.poll(() => listedTitles(second.main)).toEqual([TITLE]);
     });
     checkDatabase();
+
+    // ---------- macOS: quit with a real ⌘Q, then with the Dock menu's Quit (#200) ----------
+    if (process.platform === 'darwin') {
+      for (const via of ['command-q', 'dock-quit'] as const) {
+        const run = await launch(mock.getUrl(), via);
+        await using(run, join(shots, `${LABEL}-${via}-failure.png`), via, async () => {
+          await expectShippedApp(run);
+          await expect.poll(() => listedTitles(run.main)).toEqual([TITLE]);
+        });
+        checkDatabase();
+      }
+    }
 
     // ---------- Windows: log off / shut down with an unsaved edit (N16 / N22) ----------
     if (process.platform === 'win32') {

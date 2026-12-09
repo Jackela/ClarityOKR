@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Internal
+
+- 安装冒烟（#200）：在 GitHub 托管机器上用真实的系统输入驱动已安装的应用。macOS（System Events）：托盘图标确实出现在菜单栏、真实点击 Dock 图标叫回隐藏的便签、真实按下 ⌘Q 退出、Dock 图标菜单的「退出」退出（退出码 0、数据库完好）；Windows（UI Automation + 真实鼠标）：在通知区域（或隐藏图标浮层）找到托盘图标，真实左键点击叫回便签。仍需真机的项见 `docs/manual-device-checklist.md`。
+
 ## [0.3.9] - 2026-12-08
 
 ### Fixed
