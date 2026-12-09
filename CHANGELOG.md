@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Internal
+
+- 文档：新增 `docs/dependency-overrides.md`，逐条记录 `pnpm.overrides` / node-gyp 补丁的原因、上游阻塞点与删除条件，以及暂缓的 TypeScript 7 升级（Angular 22.3 与 typescript-eslint 8.75 的 TypeScript peer 仍为 `<6.1`，上游支持后再升）；取代 [#204](https://github.com/Jackela/ClarityOKR/issues/204) 与 [#236](https://github.com/Jackela/ClarityOKR/issues/236) 的跟踪。README 文档索引与 `.github/dependabot.yml` 的忽略注释指向该文档。
+
 ## [0.3.9] - 2026-12-08
 
 ### Fixed
