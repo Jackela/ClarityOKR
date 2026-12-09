@@ -8,7 +8,7 @@ import {
   type Page,
 } from '@playwright/test';
 
-import { test, expect, cleanupPersistenceFiles } from '../../fixtures';
+import { test, expect } from '../../fixtures';
 import { MAIN_DIST, ROOT, extraElectronArgs, getElectronEnv } from '../../helpers/build-check';
 import { getElectronLaunchOptions } from '../../helpers/electron-ci';
 import { fixMainContentSize } from '../../helpers/main-window-size';
@@ -20,10 +20,6 @@ import { waitForStickyWindow } from '../../page-objects';
  * process and SQLite: delete / move key results in the text edit, in the 420-wide sticky window
  * and the 1200-wide main window, plus persistence over a restart and the S3-11 / S3-12 shots.
  */
-
-test.beforeEach(async () => {
-  await cleanupPersistenceFiles();
-});
 
 const KR_NAME = /删除关键结果|上移关键结果|下移关键结果|移除关键结果/;
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- 文字编辑里可以删除关键结果、上移 / 下移关键结果（[#119](https://github.com/Jackela/ClarityOKR/issues/119)）：每条关键结果标题右侧三个图标按钮（「上移关键结果 {n}」「下移关键结果 {n}」「删除关键结果 {n}」），至少保留 1 条，第一条的上移、最后一条的下移和只剩 1 条时的删除为禁用（仍可聚焦，悬停 / 聚焦显示原因）。删除和排序在点「保存」后才生效、「取消」即还原，每次删除或移动是一个撤销步骤；删除的关键结果保存时与「重新生成」同一路径标记为已移除，进度记录保留，出现在「已移除的关键结果」区。保存里确实移除了已保存的关键结果时清空撤销 / 重做；只改文字或顺序的保存保留历史。注销 / 关机时未保存的删除和顺序会存为草稿，下次启动可恢复（S3§12.7z）。文案调整：撤销 / 重做提示改为「撤销编辑」「重做编辑」，退出 / 重启确认中「关键结果文字的修改」改为「关键结果的修改」，切换 OKR 的确认正文改为「你对这个 OKR 的修改还没有保存。」。
+
 ### Internal
 
 - 清理契约里的遗留字段（[#250](https://github.com/Jackela/ClarityOKR/issues/250)）：删除从未写入的 `manualEdits`（`ManualEditRecord`，编辑历史已在 #29 停用，由进度和复盘记录取代）与没有任何处理器、preload 或界面调用的 `clarityokr:session:persist`（`SESSION_PERSIST`，会话由主进程的 SQLite 仓库保存）。连带删除主进程的空实现 `recordEdit`、未使用的 `DatabaseRow`，界面上自 #29 起不可能出现的「含手动修改」标签及其中英文文案，以及 E2E 里清理旧 JSON 持久化文件的辅助函数（E2E 早已用每个测试独立的 `E2E_DB_PATH`）。旧数据里带 `manualEdits` 的对象仍可解析，该字段会被忽略。E2E 254 张截图与 main 逐像素相同。
