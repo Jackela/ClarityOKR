@@ -103,8 +103,14 @@ async function mainWindowSetup(
   const panel = mainWindow.getByTestId('okr-summary');
   await expect(panel.getByTestId('kr-list')).toBeVisible();
 
-  // Q = 2026-Q3 (an unreviewed OKR), the open one in Q+1 = 2026-Q4 set through the picker
+  // Q = 2026-Q3 (an unreviewed OKR), the open one in Q+1 = 2026-Q4 set through the picker.
+  // Pin the open OKR's key-result timestamps to KR_CREATED, same as seed(). The 7-day
+  // clock is that timestamp plus 7 days. Left as the wall clock of the CI run, the clock
+  // lands inside the current quarter's last 14 days whenever the run is in the three weeks
+  // before quarter end. N53 then shows 「即将结束」 for this OKR, and 去复盘 opens it
+  // instead of 2026-Q3.
   await sql(electronApp, [
+    `UPDATE key_results SET created_at = '${KR_CREATED}' WHERE objective_id <> 'okr-prev'`,
     `INSERT INTO objectives (id, title, period, pinned, source_session_id, created_at, updated_at)
        VALUES ('okr-prev', '上季度 OKR', '2026-Q3', 0, NULL, '2026-07-02T02:00:00.000Z', '2026-07-02T02:00:00.000Z')`,
     `INSERT INTO key_results (id, objective_id, position, statement, success_metric, progress, status, removed_at, created_at, updated_at)
