@@ -103,13 +103,21 @@ async function mainWindowSetup(
   const panel = mainWindow.getByTestId('okr-summary');
   await expect(panel.getByTestId('kr-list')).toBeVisible();
 
-  // Q = 2026-Q3 (an unreviewed OKR), the open one in Q+1 = 2026-Q4 set through the picker
+  // Q = 2026-Q3 (an unreviewed OKR), the open one in Q+1 = 2026-Q4 set through the picker.
+  // Pin the open OKR's key-result timestamps to KR_CREATED, same as seed(), then reload.
+  // The badge reads the loaded detail. A tick updates the clock and the OKR list, not that
+  // detail. Left as the wall clock, createdAt + 7 days also lands inside the current
+  // quarter's last 14 days in the three weeks before quarter end, so N53 shows 「即将结束」
+  // and 去复盘 opens this OKR instead of 2026-Q3.
   await sql(electronApp, [
+    `UPDATE key_results SET created_at = '${KR_CREATED}' WHERE objective_id <> 'okr-prev'`,
     `INSERT INTO objectives (id, title, period, pinned, source_session_id, created_at, updated_at)
        VALUES ('okr-prev', '上季度 OKR', '2026-Q3', 0, NULL, '2026-07-02T02:00:00.000Z', '2026-07-02T02:00:00.000Z')`,
     `INSERT INTO key_results (id, objective_id, position, statement, success_metric, progress, status, removed_at, created_at, updated_at)
        VALUES ('kr-prev-1', 'okr-prev', 0, '上季度关键结果一', NULL, 40, 'in_progress', NULL, '2026-07-02T02:00:00.000Z', '2026-07-02T02:00:00.000Z')`,
   ]);
+  await mainWindow.reload();
+  await expect(panel.getByTestId('kr-list')).toBeVisible();
   await panel.getByTestId('period-picker').click();
   await mainWindow.getByRole('option', { name: '2026-Q4' }).click();
   await expect(panel.getByTestId('period-picker')).toContainText('2026-Q4');

@@ -16,3 +16,7 @@ If you believe you have found a security issue, please report it privately:
 - The renderer page has a strict Content Security Policy: scripts load only from the app itself, and inline styles need a per-load nonce.
 - Dependencies are kept up to date: CI fails on any high or critical `pnpm audit` finding.
 - The LLM API key is read from the `LLM_API_KEY` environment variable and is not stored by the app.
+
+## Secret scanning
+
+Secret scanning and push protection are enabled. Validity checks and non-provider patterns stay disabled. GitHub provides those two settings for organization repositories with GitHub Secret Protection, and this repository is owned by a user account.

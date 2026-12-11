@@ -17,6 +17,7 @@ All data is stored locally on your computer. The only network traffic is request
 - [What it does](#what-it-does)
 - [Where your data is](#where-your-data-is)
 - [Known limitations](#known-limitations)
+- [Agent skill](#agent-skill)
 - [Development](#development)
 - [Documentation](#documentation)
 
@@ -143,6 +144,10 @@ All data is stored in a local SQLite database, `clarityokr.db`, in your user dat
 
 <!-- user-facing:limitations:end -->
 
+## Agent skill
+
+The desktop app stays in this repository. The same clarify-to-OKR behavior is published for agents at [Jackela/clarityokr-skill](https://github.com/Jackela/clarityokr-skill). Install the `clarityokr/` directory from that repository. GitHub already uses this repository for the name `Jackela/clarityokr`, so the skill is published as `clarityokr-skill`.
+
 ## Development
 
 Requirements: Node.js ≥ 24 (see `.nvmrc`) and pnpm 9 (`corepack enable`).
@@ -201,6 +206,7 @@ Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md). Every PR needs a CHANGELO
 | [docs/manual-device-checklist.md](docs/manual-device-checklist.md) | What to check by hand on real machines before a release |
 | [CHANGELOG.md](CHANGELOG.md)                                       | What changed in each version                            |
 | [SECURITY.md](SECURITY.md)                                         | Reporting a vulnerability                               |
+| [Jackela/clarityokr-skill](https://github.com/Jackela/clarityokr-skill) | Agent skill for the same clarify-to-OKR behavior  |
 
 ## License
 
