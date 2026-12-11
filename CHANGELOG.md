@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Internal
 
-- 仅 E2E：主窗口提醒用例把当前 OKR 的关键结果 `created_at` 固定为 `2026-10-16`（与便签侧 `seed()` 相同）。原先用启动时的墙上时间，加 7 天后在季度结束前约三周会落进本季度最后 14 天，N53 改显示「即将结束」，「去复盘」打开当前 OKR。2026-12-11 的 CI 因此在 `reminders.spec.ts` 失败。产品代码未改。
+- 仅 E2E：主窗口提醒用例把当前 OKR 的关键结果 `created_at` 固定为 `2026-10-16`，并重新加载主窗口（与便签侧 `seed()` 相同）。「7 天未更新」读的是已加载的详情，tick 只更新时钟和 OKR 列表。原先用启动时的墙上时间，加 7 天后在季度结束前约三周会落进本季度最后 14 天，N53 改显示「即将结束」，「去复盘」打开当前 OKR。2026-12-11 的 CI 因此在 `reminders.spec.ts` 失败。产品代码未改。
 - 文档：README 指向代理技能仓库 Jackela/clarityokr-skill，并说明安装其中的 `clarityokr/` 目录；行为准则的执行联系方式改为维护者公开邮箱；SECURITY 写明个人公开仓库不能打开密钥扫描的有效性检查和非提供商模式。
 - 文档：新增 `docs/manual-device-checklist.md`，列出发版前仍需在真机上确认的项目（macOS 托盘菜单、Windows 托盘右键菜单、托盘图标外观、Linux 托盘、真正无托盘的桌面、真实注销 / 关机、SmartScreen、Gatekeeper、代码签名与公证）及各自不能在 GitHub 托管机器上自动化的原因，并列出已自动化的项；取代 [#200](https://github.com/Jackela/ClarityOKR/issues/200) 的跟踪。签名证书只列出，不购买、不注册。
 - 清理契约里的遗留字段（[#250](https://github.com/Jackela/ClarityOKR/issues/250)）：删除从未写入的 `manualEdits`（`ManualEditRecord`，编辑历史已在 #29 停用，由进度和复盘记录取代）与没有任何处理器、preload 或界面调用的 `clarityokr:session:persist`（`SESSION_PERSIST`，会话由主进程的 SQLite 仓库保存）。连带删除主进程的空实现 `recordEdit`、未使用的 `DatabaseRow`，界面上自 #29 起不可能出现的「含手动修改」标签及其中英文文案，以及 E2E 里清理旧 JSON 持久化文件的辅助函数（E2E 早已用每个测试独立的 `E2E_DB_PATH`）。旧数据里带 `manualEdits` 的对象仍可解析，该字段会被忽略。E2E 254 张截图与 main 逐像素相同。
