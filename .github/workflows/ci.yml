@@ -279,6 +279,7 @@ jobs:
         timeout-minutes: 20
         env:
           S3_12_SHOTS_DIR: ${{ github.workspace }}/s3-12-shots
+          LLM_KEY_SHOTS_DIR: ${{ github.workspace }}/llm-key-shots
         run: |
           if command -v xvfb-run >/dev/null 2>&1; then
             echo "Running E2E tests with xvfb..."
@@ -294,6 +295,15 @@ jobs:
         with:
           name: s3-12-screenshots-${{ github.run_id }}
           path: s3-12-shots/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload AI service key screenshots (#234)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: llm-key-screenshots-${{ github.run_id }}
+          path: llm-key-shots/
           if-no-files-found: ignore
           retention-days: 14
 

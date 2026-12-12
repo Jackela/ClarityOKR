@@ -39,6 +39,8 @@ import { TranslatePipe } from './shared/pipes/translate.pipe';
 import { ThemeToggleComponent } from './shared/components/theme-toggle.component';
 import { DialogComponent } from './shared/components/dialog.component';
 import { ClosedLoopStore } from './closed-loop/closed-loop.store';
+import { LlmKeyDialogComponent } from './closed-loop/llm-key-dialog.component';
+import { LlmKeyStore } from './closed-loop/llm-key.store';
 import { ClosedLoopApi } from './closed-loop/closed-loop-api.service';
 import { COPY } from './closed-loop/copy';
 import { ExitConfirmComponent } from './closed-loop/exit-confirm.component';
@@ -91,6 +93,7 @@ function focusSoon(selector: string): void {
     DialogComponent,
     ExitConfirmComponent,
     DraftRestoreBarComponent,
+    LlmKeyDialogComponent,
   ],
   template: `
     @if (!isStickyShell) {
@@ -104,6 +107,34 @@ function focusSoon(selector: string): void {
           <div class="intent-header">
             <h1 class="headline" id="main-heading" tabindex="-1">ClarityOKR</h1>
             <div class="intent-header__actions">
+              <!-- #234: the AI service key dialog; first in the group, no red dot when unset. -->
+              <button
+                type="button"
+                class="llm-key-entry"
+                data-testid="llm-key-entry"
+                aria-haspopup="dialog"
+                [attr.aria-label]="keyCopy.entry"
+                (click)="openKeyDialog($event.currentTarget)"
+              >
+                <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                  <circle
+                    cx="5.5"
+                    cy="10.5"
+                    r="3.2"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                  />
+                  <path
+                    d="M8 8l5.5-5.5M11.5 4.5l1.8 1.8"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                  />
+                </svg>
+                <span class="llm-key-entry__text">{{ keyCopy.entry }}</span>
+              </button>
               @if (hasStickyNote()) {
                 <button
                   type="button"
@@ -163,6 +194,7 @@ function focusSoon(selector: string): void {
             (optionSelected)="onOptionSelected($event)"
             (generate)="onGenerate()"
             (retry)="onRetry()"
+            (setKey)="openKeyDialog($event)"
             (goBack)="onWizardBack()"
           ></clarityokr-clarification-wizard>
         }
@@ -172,6 +204,13 @@ function focusSoon(selector: string): void {
             <clarityokr-sticky-note #mainNote [okr]="stickyViewModel()"></clarityokr-sticky-note>
           </section>
         }
+        @if (llmKey.isOpen()) {
+          <clarityokr-llm-key-dialog />
+        }
+        <!-- #234: spoken after the key was saved or cleared. -->
+        <div class="sr-only" role="status" data-testid="llm-key-live">
+          {{ llmKey.announcement() }}
+        </div>
         @if (newOkrConfirm()) {
           <clarityokr-dialog
             [title]="newOkrCopy.confirmTitle"
@@ -217,6 +256,8 @@ export class AppComponent implements OnDestroy {
     new URLSearchParams(window.location.search).get('view') === 'sticky';
 
   readonly newOkrCopy = COPY.newOkr;
+  readonly keyCopy = COPY.llmKey;
+  readonly llmKey = inject(LlmKeyStore);
   /** The current clarification already produced an OKR (the state machine stays in `ready`). */
   private readonly okrGenerated = signal(false);
   /** §4.5a: 「新建 OKR」 arrived while the wizard holds input. */
@@ -616,6 +657,11 @@ export class AppComponent implements OnDestroy {
         this.state.setError({ message, recoverable: true });
       },
     });
+  }
+
+  /** #234: opens the key dialog; the focus comes back to opener when it closes. */
+  openKeyDialog(opener: EventTarget | null): void {
+    void this.llmKey.open(opener instanceof HTMLElement ? opener : null);
   }
 
   async reopenSticky(): Promise<void> {

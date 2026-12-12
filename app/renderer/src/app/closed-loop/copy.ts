@@ -528,6 +528,51 @@ export const COPY = {
     hideQuitsTooltip: '退出 ClarityOKR（没有托盘图标，隐藏后无法唤回）',
   },
   /** §4.5a 新建 OKR */
+  /** #234 in-app AI service key (text from /workspace/clarityokr-234/copy.md v2). */
+  llmKey: {
+    entry: 'AI 服务密钥',
+    wizardError: '生成问题需要 AI 服务密钥。',
+    wizardButton: '设置 AI 服务密钥',
+    title: 'AI 服务密钥',
+    lead: '用来生成澄清问题和 OKR。密钥经系统加密后保存在这台电脑上。',
+    status: {
+      none: '未设置',
+      saved: '已加密保存在这台电脑上',
+      env: '正在使用环境变量 LLM_API_KEY 里的密钥',
+      envFallback: '你在这里保存的密钥作为后备，只在没有设置环境变量 LLM_API_KEY 时才会用到。',
+      cannotStore:
+        '这台电脑不能加密保存密钥，所以这里不能保存。为了安全，不会改用明文保存。你仍然可以用环境变量 LLM_API_KEY 来提供密钥。',
+      cannotStoreEnv: '环境变量 LLM_API_KEY 里的密钥正在使用，但这台电脑不能在应用里加密保存密钥。',
+      unreadable: '之前保存的密钥读不出来了。点「清除」删掉它，然后可以重新保存。',
+      unreadableFallback:
+        '你之前在这里保存的后备密钥读不出来了，现在用的是环境变量里的密钥，不受影响。点「清除」删掉它，之后可以重新保存一份后备。',
+    },
+    saveFailed: '没能保存密钥，请再试一次。',
+    clearFailed: '没能清除密钥，请再试一次。',
+    inputLabel: '密钥',
+    fallbackInputLabel: '后备密钥',
+    show: '显示密钥',
+    save: '保存',
+    replace: '替换',
+    cancel: '取消',
+    close: '关闭',
+    clear: '清除',
+    errors: {
+      empty: '请输入密钥',
+      too_long: '密钥太长，最多 512 个字符',
+      invalid_value: '密钥只能包含英文字母、数字和符号，不能有空格',
+    },
+    confirm: {
+      title: '清除 AI 服务密钥？',
+      body: '清除后，需要重新输入密钥才能生成问题和 OKR。',
+      bodyEnv:
+        '清除的只是你在这里保存的后备密钥。清除后，仍然会使用环境变量 LLM_API_KEY 里的密钥。',
+      keep: '保留',
+      clear: '清除',
+    },
+    saved: '已保存 AI 服务密钥',
+    cleared: '已清除 AI 服务密钥',
+  },
   newOkr: {
     button: '新建 OKR',
     confirmTitle: '重新开始一个新的 OKR？',

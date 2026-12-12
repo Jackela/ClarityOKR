@@ -1,7 +1,22 @@
-import type { ClarificationPrompt } from '@clarityokr/contracts';
+import { isLlmKeyMissingMessage, type ClarificationPrompt } from '@clarityokr/contracts';
 
+import { COPY } from '../../closed-loop/copy';
 import type { Logger } from '../../core/services/logger.service';
 import type { ClarificationState, ErrorInfo, StateAction } from './clarification-state.types.js';
+
+/**
+ * #234: the main process says 「no API key」 with a configuration error text. That text is not
+ * for people: the card shows one fixed sentence (it is true before and after a key is saved)
+ * and carries the kind so the wizard can offer the key dialog.
+ */
+function classifyError(error: ErrorInfo | null): ErrorInfo | null {
+  if (!error || !isLlmKeyMissingMessage(error.message)) return error;
+  return {
+    message: COPY.llmKey.wizardError,
+    recoverable: error.recoverable,
+    kind: 'llm_key_missing',
+  };
+}
 
 export type ClarificationDispatch = (action: StateAction) => void;
 
@@ -54,7 +69,9 @@ export function createClarificationEffects(dispatch: ClarificationDispatch, logg
      */
     setError(error: string | ErrorInfo | null): void {
       logger.debug('[STATE-MACHINE] Action: SET_ERROR', { error });
-      const errorInfo = typeof error === 'string' ? { message: error, recoverable: true } : error;
+      const errorInfo = classifyError(
+        typeof error === 'string' ? { message: error, recoverable: true } : error,
+      );
       dispatch({ type: 'SET_ERROR', payload: { error: errorInfo } });
     },
 

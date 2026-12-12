@@ -42,6 +42,8 @@ import {
   type ExitPendingReply,
   type HideWindowReply,
   type WindowStateReply,
+  type LlmKeyStatus,
+  type SetLlmKeyRequest,
 } from '@clarityokr/contracts';
 import type { GoReviewOutcome } from './reminder-navigator.service';
 
@@ -102,6 +104,21 @@ export class ClosedLoopApi {
 
   saveReview(request: SaveReviewRequest): Promise<IpcResult<ReviewReply>> {
     return this.call(IPC_CHANNELS.REVIEW_SAVE, request);
+  }
+
+  /** #234: whether an AI service key is set and where it comes from (never the key itself). */
+  llmKeyStatus(): Promise<IpcResult<LlmKeyStatus>> {
+    return this.call(IPC_CHANNELS.LLM_KEY_STATUS, undefined);
+  }
+
+  /** #234: the key goes to the main process once, encrypted there; the reply is the new status. */
+  llmKeySet(request: SetLlmKeyRequest): Promise<IpcResult<LlmKeyStatus>> {
+    return this.call(IPC_CHANNELS.LLM_KEY_SET, request);
+  }
+
+  /** #234: deletes the saved key file; the reply is the new status. */
+  llmKeyClear(): Promise<IpcResult<LlmKeyStatus>> {
+    return this.call(IPC_CHANNELS.LLM_KEY_CLEAR, undefined);
   }
 
   /** Opens the system save dialog in the main process; the reply never has a path unless saved. */

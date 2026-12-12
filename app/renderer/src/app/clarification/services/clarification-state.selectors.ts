@@ -38,6 +38,8 @@ export function createClarificationSelectors(state: Signal<ClarificationState>) 
     hasPrompt: computed(() => state().currentPrompt !== null),
     /** Error message text for display, or null if no error. */
     errorMessage: computed(() => state().error?.message ?? null),
+    /** #234: 'llm_key_missing' when the error is the missing AI service key, else null. */
+    errorKind: computed(() => state().error?.kind ?? null),
     /**
      * The user's current selection for the active prompt.
      * Null if no prompt is active or no selection made for current prompt.

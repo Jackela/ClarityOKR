@@ -11,7 +11,14 @@ export class SimpleMockServer {
   private port: number = 0;
   private callCounter = 0;
   private responseConfig: MockResponseConfig = {};
-  private requestLog: Array<{ method: string; url: string; body: unknown; timestamp: number }> = [];
+  private requestLog: Array<{
+    method: string;
+    url: string;
+    body: unknown;
+    timestamp: number;
+    /** The Authorization header as received (#234: which key the app used). */
+    authorization?: string;
+  }> = [];
 
   // 🔴 FIX: Add pending request tracking properties
   private pendingRequests = 0;
@@ -75,6 +82,7 @@ export class SimpleMockServer {
           url: req.url ?? '/',
           body: parsedBody,
           timestamp: Date.now(),
+          authorization: req.headers.authorization,
         });
 
         // 🔴 FIX: Use shorter delay in CI (500ms vs 2000ms)
@@ -244,7 +252,13 @@ export class SimpleMockServer {
     return this.callCounter;
   }
 
-  getRequestLog(): Array<{ method: string; url: string; body: unknown; timestamp: number }> {
+  getRequestLog(): Array<{
+    method: string;
+    url: string;
+    body: unknown;
+    timestamp: number;
+    authorization?: string;
+  }> {
     return [...this.requestLog];
   }
 

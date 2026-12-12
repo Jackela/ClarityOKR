@@ -36,7 +36,13 @@ interface E2EFixtures {
     /** Configure response behavior */
     setResponses: (config: MockResponseConfig) => Promise<void>;
     /** Get the log of all requests made to the server */
-    getRequestLog: () => Array<{ method: string; url: string; body: unknown; timestamp: number }>;
+    getRequestLog: () => Array<{
+      method: string;
+      url: string;
+      body: unknown;
+      timestamp: number;
+      authorization?: string;
+    }>;
     /** Reset the mock server state */
     reset: () => Promise<void>;
   };
