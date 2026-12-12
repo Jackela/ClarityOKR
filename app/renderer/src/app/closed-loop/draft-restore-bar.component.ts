@@ -56,9 +56,24 @@ type Failure = 'none' | 'restore' | 'discard';
             <p>{{ t.lead }}</p>
             <ul class="draft__lines">
               @for (line of lines(); track line.key) {
-                <li class="draft__line" data-testid="draft-line" [attr.title]="line.full">
-                  <span aria-hidden="true">{{ line.visible }}</span
-                  ><span class="sr-only">{{ line.full }}</span>
+                <li
+                  class="draft__line"
+                  [class.draft__line--wrap]="line.wrap"
+                  data-testid="draft-line"
+                  [attr.title]="line.full"
+                >
+                  @if (line.wrap && line.wrap !== true) {
+                    <span aria-hidden="true"
+                      >{{ line.wrap.before
+                      }}<span class="draft__count" data-testid="draft-count">{{
+                        line.wrap.count
+                      }}</span
+                      >{{ line.wrap.after }}</span
+                    >
+                  } @else {
+                    <span aria-hidden="true">{{ line.visible }}</span>
+                  }
+                  <span class="sr-only">{{ line.full }}</span>
                 </li>
               }
             </ul>
@@ -183,6 +198,17 @@ type Failure = 'none' | 'restore' | 'discard';
       .draft__line {
         white-space: nowrap;
         overflow: hidden;
+      }
+      /* #119 S3§12.7z: the delete / order lines may wrap (no horizontal overflow, no second cut);
+         text-wrap pretty avoids a one-character last line, and 「{n} 个」 never splits. */
+      .draft__line--wrap {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        text-wrap: pretty;
+      }
+      .draft__count {
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
       }
       .draft__deleted {
         color: var(--color-text-secondary);

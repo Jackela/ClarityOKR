@@ -741,3 +741,163 @@ describe('#110 session-end drafts through the main process (real OkrStore, temp 
     app.db.close();
   });
 });
+
+describe('#119 S3§12.7z delete / order draft rows through the main process (one test per branch)', () => {
+  let dir: string;
+  let dbFile: string;
+  let draftsDir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'drafts-119-'));
+    dbFile = join(dir, 'clarityokr.db');
+    draftsDir = join(dir, 'drafts');
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+    jest.restoreAllMocks();
+  });
+
+  const three = (title: string) => ({
+    title,
+    keyResults: [
+      { id: 'kr-1', statement: '第一条' },
+      { id: 'kr-2', statement: '第二条' },
+      { id: 'kr-3', statement: '第三条' },
+    ],
+  });
+
+  /** Drafts `rows`, lets `between` change the database, then reads the bar of the next launch. */
+  async function offered(
+    rows: (okrId: string) => DraftRow[],
+    between: (store: OkrStore, okrId: string) => void = () => undefined,
+  ) {
+    const first = launch(dbFile, draftsDir);
+    const okr = first.store.createObjective(three('删除和排序'));
+    await first.ipc.invoke(MAIN, IPC_CHANNELS.APP_REPORT_DRAFT, { rows: rows(okr.id) });
+    first.win.emit('session-end');
+    between(first.store, okr.id);
+    first.db.close();
+    const second = launch(dbFile, draftsDir);
+    const reply = await second.ipc.invoke<DraftGetReply>(MAIN, IPC_CHANNELS.APP_DRAFT_GET);
+    second.db.close();
+    if (!reply.ok) throw new Error('draft get failed');
+    return { okrId: okr.id, ...reply.data };
+  }
+  const save = (store: OkrStore, okrId: string, ids: string[]) =>
+    store.syncObjective({
+      id: okrId,
+      title: '删除和排序',
+      keyResults: ids.map((id) => three('x').keyResults.find((kr) => kr.id === id)!),
+    });
+
+  it('delete row, nothing saved since → offered with all ids and the OKR title', async () => {
+    const got = await offered((okrId) => [{ kind: 'deletedKr', okrId, krIds: ['kr-1', 'kr-3'] }]);
+    expect(got.rows).toEqual([
+      {
+        key: `deletedKr:${got.okrId}`,
+        row: { kind: 'deletedKr', okrId: got.okrId, krIds: ['kr-1', 'kr-3'] },
+        okrTitle: '删除和排序',
+      },
+    ]);
+    expect(got.deletedCount).toBe(0);
+  });
+
+  it('delete row, one of them removed (saved) since → only the rest, {n} = actual, not counted', async () => {
+    const got = await offered(
+      (okrId) => [{ kind: 'deletedKr', okrId, krIds: ['kr-1', 'kr-3'] }],
+      (store, okrId) => save(store, okrId, ['kr-2', 'kr-3']),
+    );
+    expect(got.rows.map((r) => r.row)).toEqual([
+      { kind: 'deletedKr', okrId: got.okrId, krIds: ['kr-3'] },
+    ]);
+    expect(got.deletedCount).toBe(0);
+  });
+
+  it('delete row, all removed (saved) since → voided silently', async () => {
+    const got = await offered(
+      (okrId) => [{ kind: 'deletedKr', okrId, krIds: ['kr-1'] }],
+      (store, okrId) => save(store, okrId, ['kr-2', 'kr-3']),
+    );
+    expect(got.rows).toEqual([]);
+    expect(got.deletedCount).toBe(0);
+  });
+
+  it('delete row, none of the key results exist any more → gone (counted in 「另有」 next to a valid row)', async () => {
+    const got = await offered((okrId) => [
+      { kind: 'objective', okrId, base: '删除和排序', draft: '改过的目标' },
+      { kind: 'deletedKr', okrId, krIds: ['kr-x', 'kr-y'] },
+    ]);
+    expect(got.rows.map((r) => r.row.kind)).toEqual(['objective']);
+    expect(got.deletedCount).toBe(1);
+  });
+
+  it('order row, nothing saved since → offered with the OKR title', async () => {
+    const got = await offered((okrId) => [
+      { kind: 'krOrder', okrId, base: ['kr-1', 'kr-2', 'kr-3'], order: ['kr-3', 'kr-1', 'kr-2'] },
+    ]);
+    expect(got.rows.map((r) => r.key)).toEqual([`krOrder:${got.okrId}`]);
+    expect(got.rows.map((r) => (r as { okrTitle?: string }).okrTitle)).toEqual(['删除和排序']);
+  });
+
+  it('order row, the order was saved since → voided', async () => {
+    const got = await offered(
+      (okrId) => [
+        { kind: 'krOrder', okrId, base: ['kr-1', 'kr-2', 'kr-3'], order: ['kr-3', 'kr-1', 'kr-2'] },
+      ],
+      (store, okrId) => save(store, okrId, ['kr-2', 'kr-1', 'kr-3']),
+    );
+    expect(got.rows).toEqual([]);
+    expect(got.deletedCount).toBe(0);
+  });
+
+  it('order row after the KR set changed: a removed one is skipped, the plan still differs → offered', async () => {
+    const got = await offered(
+      (okrId) => [
+        { kind: 'krOrder', okrId, base: ['kr-1', 'kr-2', 'kr-3'], order: ['kr-3', 'kr-2', 'kr-1'] },
+      ],
+      (store, okrId) => save(store, okrId, ['kr-1', 'kr-3']),
+    );
+    expect(got.rows.map((r) => r.row.kind)).toEqual(['krOrder']);
+  });
+
+  it('order row whose plan equals the current order (after the drafted delete) → voided, not counted', async () => {
+    const got = await offered((okrId) => [
+      { kind: 'deletedKr', okrId, krIds: ['kr-1'] },
+      { kind: 'krOrder', okrId, base: ['kr-1', 'kr-2', 'kr-3'], order: ['kr-2', 'kr-1', 'kr-3'] },
+    ]);
+    expect(got.rows.map((r) => r.row.kind)).toEqual(['deletedKr']);
+    expect(got.deletedCount).toBe(0);
+  });
+
+  it('order row with fewer than 2 kept after the drafted deletes → gone (counted)', async () => {
+    const got = await offered((okrId) => [
+      { kind: 'deletedKr', okrId, krIds: ['kr-1', 'kr-2'] },
+      { kind: 'krOrder', okrId, base: ['kr-1', 'kr-2', 'kr-3'], order: ['kr-2', 'kr-1', 'kr-3'] },
+    ]);
+    expect(got.rows.map((r) => r.row.kind)).toEqual(['deletedKr']);
+    expect(got.deletedCount).toBe(1);
+  });
+
+  it('a drafted added KR inside the order counts as kept', async () => {
+    const got = await offered((okrId) => [
+      { kind: 'addedKr', okrId, krs: [{ id: 'new-1', statement: '新加的', successMetric: '' }] },
+      {
+        kind: 'krOrder',
+        okrId,
+        base: ['kr-1', 'kr-2', 'kr-3'],
+        order: ['new-1', 'kr-1', 'kr-2', 'kr-3'],
+      },
+    ]);
+    expect(got.rows.map((r) => r.row.kind)).toEqual(['addedKr', 'krOrder']);
+  });
+
+  it('restart after restart: the same rows are offered (until 恢复 / 放弃)', async () => {
+    const first = await offered((okrId) => [
+      { kind: 'deletedKr', okrId, krIds: ['kr-2'] },
+      { kind: 'krOrder', okrId, base: ['kr-1', 'kr-2', 'kr-3'], order: ['kr-3', 'kr-1'] },
+    ]);
+    const third = launch(dbFile, draftsDir);
+    const again = await third.ipc.invoke<DraftGetReply>(MAIN, IPC_CHANNELS.APP_DRAFT_GET);
+    third.db.close();
+    expect(again.ok && again.data.rows).toEqual(first.rows);
+  });
+});

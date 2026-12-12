@@ -1,7 +1,3 @@
-import { EventEmitter } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
-
-import { TextEditComponent } from '../../closed-loop/text-edit.component';
 import { EditModeStore } from './edit-mode.store';
 import { VALIDATION_LIMITS } from './edit-mode.types';
 
@@ -419,37 +415,191 @@ describe('#117 checkpoint / rollbackTo (S3-05: undo a restore exactly)', () => {
 });
 
 /**
- * Guard (#117 / #119, spec S3§12.7z): the text edit has no way to delete or reorder key results,
- * so those two draft categories are not implemented. Whoever adds delete or reorder to the text
- * edit must add those draft categories too (S3§12.7z, tracked in #119) — §12: everything that
- * triggers the leave confirm must be drafted. This test fails as soon as such an operation shows up.
+ * #119 (decision.md 12-09 A/B/C/D, spec §3.9 / §3.9b): delete and move are draft steps of the text
+ * edit. They only reach the database with 保存, 取消 drops them, and each is one undo step.
  */
-describe('Guard #119 / S3§12.7z: no delete-KR or reorder-KR in the text edit', () => {
-  const forbidden =
-    /(remove|delete|drop)(Key)?Results?|reorder|(move|swap|sort)(Key)?Results?|moveUp|moveDown/i;
+describe('#119 delete / move key results in the text edit (§3.9b)', () => {
+  const three = [
+    { id: 'a', statement: 'First' },
+    { id: 'b', statement: 'Second' },
+    { id: 'c', statement: 'Third' },
+  ];
+  let store: EditModeStore;
+  let now: number;
+  const ids = (): string[] => store.draftKeyResults().map((kr) => kr.id);
 
-  it('EditModeStore offers no delete / reorder operation', () => {
-    const names = Object.getOwnPropertyNames(EditModeStore.prototype);
-    expect(names).toContain('addKeyResult');
-    expect(names.filter((n) => forbidden.test(n))).toEqual([]);
+  beforeEach(() => {
+    now = 1_000;
+    jest.spyOn(Date, 'now').mockImplementation(() => now);
+    store = new EditModeStore();
+    store.enterEditMode('Objective', three, 'okr-1');
   });
 
-  it('the text edit form emits only the known outputs (none deletes or reorders)', () => {
-    const outputs = Object.entries(TestBed.runInInjectionContext(() => new TextEditComponent()))
-      .filter(([, v]) => v instanceof EventEmitter)
-      .map(([k]) => k)
-      .sort();
-    expect(outputs).toEqual(
-      [
-        'boundary',
-        'cancel',
-        'metricChange',
-        'objectiveChange',
-        'redo',
-        'save',
-        'statementChange',
-        'undo',
-      ].sort(),
-    );
+  afterEach(() => jest.restoreAllMocks());
+
+  it('delete drops the key result from the draft, is dirty and is one undo step', () => {
+    expect(store.deleteKeyResult('b')).toBe(true);
+    expect(ids()).toEqual(['a', 'c']);
+    expect(store.isDirty()).toBe(true);
+    store.undo();
+    expect(ids()).toEqual(['a', 'b', 'c']);
+    store.redo();
+    expect(ids()).toEqual(['a', 'c']);
+  });
+
+  it('at least one key result stays: deleting the last one does nothing', () => {
+    store.deleteKeyResult('a');
+    store.deleteKeyResult('b');
+    expect(store.deleteKeyResult('c')).toBe(false);
+    expect(ids()).toEqual(['c']);
+    expect(store.deleteKeyResult('missing')).toBe(false);
+  });
+
+  it('two deletes in a row are two steps (never coalesced)', () => {
+    store.deleteKeyResult('a');
+    store.deleteKeyResult('b');
+    store.undo();
+    expect(ids()).toEqual(['b', 'c']);
+  });
+
+  it('move swaps with the neighbour, one step each; edges do nothing', () => {
+    expect(store.moveKeyResult('a', -1)).toBe(false);
+    expect(store.moveKeyResult('c', 1)).toBe(false);
+    expect(store.moveKeyResult('missing', 1)).toBe(false);
+    expect(store.canUndo()).toBe(false);
+    expect(store.moveKeyResult('a', 1)).toBe(true);
+    expect(ids()).toEqual(['b', 'a', 'c']);
+    expect(store.moveKeyResult('a', 1)).toBe(true);
+    expect(ids()).toEqual(['b', 'c', 'a']);
+    store.undo();
+    expect(ids()).toEqual(['b', 'a', 'c']);
+    store.undo();
+    expect(ids()).toEqual(['a', 'b', 'c']);
+  });
+
+  it('dirty compares with the state on entering edit: delete then undo is not dirty', () => {
+    store.deleteKeyResult('b');
+    store.undo();
+    expect(store.isDirty()).toBe(false);
+  });
+
+  it('dirty compares with the state on entering edit: up then down is not dirty', () => {
+    store.moveKeyResult('b', -1);
+    expect(store.isDirty()).toBe(true);
+    store.moveKeyResult('b', 1);
+    expect(ids()).toEqual(['a', 'b', 'c']);
+    expect(store.isDirty()).toBe(false);
+  });
+
+  it('cancel drops deletes and moves', () => {
+    store.deleteKeyResult('a');
+    store.moveKeyResult('c', -1);
+    store.cancelEdits();
+    expect(store.originalKeyResults().map((kr) => kr.id)).toEqual(['a', 'b', 'c']);
+    store.toggleEditMode();
+    expect(ids()).toEqual(['a', 'b', 'c']);
+    expect(store.isDirty()).toBe(false);
+  });
+
+  it('save writes the draft order without the deleted key result', () => {
+    store.deleteKeyResult('a');
+    store.moveKeyResult('c', -1);
+    expect(store.saveEdits().keyResults.map((kr) => kr.id)).toEqual(['c', 'b']);
+  });
+
+  it('N undos and N redos walk text, delete and move steps exactly', () => {
+    store.updateKeyResult('a', { statement: 'First!' });
+    store.deleteKeyResult('b');
+    store.moveKeyResult('c', -1);
+    const states: string[] = [];
+    const snap = (): string =>
+      store
+        .draftKeyResults()
+        .map((kr) => kr.id + ':' + kr.statement)
+        .join(',');
+    states.push(snap());
+    for (let i = 0; i < 3; i++) {
+      store.undo();
+      states.push(snap());
+    }
+    expect(states).toEqual([
+      'c:Third,a:First!',
+      'a:First!,c:Third',
+      'a:First!,b:Second,c:Third',
+      'a:First,b:Second,c:Third',
+    ]);
+    expect(store.canUndo()).toBe(false);
+    for (let i = 0; i < 3; i++) store.redo();
+    expect(snap()).toBe('c:Third,a:First!');
+    expect(store.canRedo()).toBe(false);
+  });
+
+  it('reorderKeyResults (draft restore) puts the given order, one step; same order does nothing', () => {
+    expect(store.reorderKeyResults(['a', 'b', 'c'])).toBe(false);
+    expect(store.reorderKeyResults(['c', 'x', 'a'])).toBe(true);
+    expect(ids()).toEqual(['c', 'a', 'b']);
+    store.undo();
+    expect(ids()).toEqual(['a', 'b', 'c']);
+  });
+
+  describe('section D: a save that writes removed_at clears the whole history', () => {
+    it('(1) delete + save: undo and redo are both disabled afterwards', () => {
+      store.deleteKeyResult('b');
+      store.saveEdits();
+      expect(store.canUndo()).toBe(false);
+      expect(store.canRedo()).toBe(false);
+      expect(store.originalKeyResults().map((kr) => kr.id)).toEqual(['a', 'c']);
+    });
+
+    it('(2) text + delete in one save: the text steps are cleared too', () => {
+      store.updateKeyResult('a', { statement: 'First!' });
+      store.deleteKeyResult('b');
+      store.saveEdits();
+      store.toggleEditMode();
+      expect(store.canUndo()).toBe(false);
+      expect(store.canRedo()).toBe(false);
+      expect(store.draftKeyResults()[0].statement).toBe('First!');
+    });
+
+    it('(3) text and reorder saves keep the history; undo restores and is dirty again', () => {
+      store.updateKeyResult('a', { statement: 'First!' });
+      store.moveKeyResult('c', -1);
+      store.saveEdits();
+      store.toggleEditMode();
+      expect(store.canUndo()).toBe(true);
+      store.undo();
+      expect(ids()).toEqual(['a', 'b', 'c']);
+      expect(store.isDirty()).toBe(true);
+      store.undo();
+      expect(store.draftKeyResults()[0].statement).toBe('First');
+      expect(store.isDirty()).toBe(true);
+    });
+
+    it('(3) text-only and reorder-only saves keep the history as well', () => {
+      store.updateKeyResult('a', { statement: 'First!' });
+      store.saveEdits();
+      expect(store.canUndo()).toBe(true);
+      store.toggleEditMode();
+      store.moveKeyResult('b', 1);
+      store.saveEdits();
+      expect(store.canUndo()).toBe(true);
+    });
+
+    it('(4) a delete undone before saving does not count: history kept, nothing removed', () => {
+      store.updateKeyResult('a', { statement: 'First!' });
+      store.deleteKeyResult('b');
+      store.undo();
+      const saved = store.saveEdits();
+      expect(saved.keyResults.map((kr) => kr.id)).toEqual(['a', 'b', 'c']);
+      expect(store.canUndo()).toBe(true);
+    });
+
+    it('(a) add, delete it again, save: nothing written as removed, history kept', () => {
+      store.addKeyResult('new-1');
+      store.deleteKeyResult('new-1');
+      const saved = store.saveEdits();
+      expect(saved.keyResults.map((kr) => kr.id)).toEqual(['a', 'b', 'c']);
+      expect(store.canUndo()).toBe(true);
+    });
   });
 });

@@ -1,5 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import {
+  sameRelativeOrder,
   truncateDraftTitle,
   type DraftRow,
   type ResolvedDraftRow,
@@ -15,6 +16,12 @@ export interface DraftLine {
   visible: string;
   /** The same line with the full title (`title` attribute and screen reader). */
   full: string;
+  /**
+   * #119 S3§12.7z: the delete / order lines may wrap in the 420px sticky window. For the delete
+   * line `visible` is also given in three parts so that 「{n} 个」 stays together and {n} uses
+   * tabular figures.
+   */
+  wrap?: { before: string; count: string; after: string } | true;
 }
 
 export function draftLine(item: ResolvedDraftRow): DraftLine {
@@ -32,6 +39,25 @@ export function draftLine(item: ResolvedDraftRow): DraftLine {
     return make(t.objectiveLine, (item as { okrTitle: string }).okrTitle);
   if (item.row.kind === 'addedKr')
     return make(t.addedKrLine, (item as { okrTitle: string }).okrTitle);
+  if (item.row.kind === 'deletedKr') {
+    const n = item.row.krIds.length;
+    const line = make(
+      (title) => t.deletedKrLine(title, n),
+      (item as { okrTitle: string }).okrTitle,
+    );
+    const count = `${n} 个`;
+    const at = line.visible.lastIndexOf(count);
+    return {
+      ...line,
+      wrap: {
+        before: line.visible.slice(0, at),
+        count,
+        after: line.visible.slice(at + count.length),
+      },
+    };
+  }
+  if (item.row.kind === 'krOrder')
+    return { ...make(t.krOrderLine, (item as { okrTitle: string }).okrTitle), wrap: true };
   if ('krIndex' in item) return make((title) => t.textEditLine(title, item.krIndex), item.okrTitle);
   if ('period' in item && item.period) {
     const text = t.reviewLine(item.period);
@@ -87,7 +113,9 @@ export function sameSections(
  * #110 / #117: the text edit's unsaved changes as draft rows — the same rule in both windows.
  * An `objective` row when the objective text changed, one `textEdit` row per existing key result
  * whose text changed, and one `addedKr` row with the key results added in this edit (in form
- * order). The text edit has no way to delete or reorder key results, so there is nothing else.
+ * order). #119 (S3§12.7z): a `deletedKr` row with the saved key results deleted in the form and a
+ * `krOrder` row when the order in the form is not the natural one (saved ones in their order,
+ * added ones after them in the order they were added).
  */
 export function textEditDraftRows(
   editor: {
@@ -128,6 +156,28 @@ export function textEditDraftRows(
     rows.push({ kind: 'textEdit', okrId, krId: kr.id, base: before, draft: now });
   }
   if (added.length > 0) rows.push({ kind: 'addedKr', okrId, krs: added });
+  const inForm = new Set(editor.draftKeyResults().map((kr) => kr.id));
+  const deleted = editor
+    .originalKeyResults()
+    .map((kr) => kr.id)
+    .filter((id) => !inForm.has(id));
+  if (deleted.length > 0) rows.push({ kind: 'deletedKr', okrId, krIds: deleted });
+  const order = editor.draftKeyResults().map((kr) => kr.id);
+  const natural = [
+    ...editor
+      .originalKeyResults()
+      .map((kr) => kr.id)
+      .filter((id) => inForm.has(id)),
+    ...added.map((kr) => kr.id),
+  ];
+  if (order.length >= 2 && order.some((id, i) => id !== natural[i])) {
+    rows.push({
+      kind: 'krOrder',
+      okrId,
+      base: editor.originalKeyResults().map((kr) => kr.id),
+      order,
+    });
+  }
   return rows;
 }
 
@@ -148,6 +198,22 @@ export function structuralTarget(
   return editorDirty ? 'dirty' : 'untouched';
 }
 
+/**
+ * #119 S3§12.7z rule 「已保存则作废」 for a delete / order row against the key results saved now
+ * (active ones, saved order; `null` = another OKR is shown).
+ */
+export function deleteOrderTarget(
+  row: Extract<DraftRow, { kind: 'deletedKr' | 'krOrder' }>,
+  savedIds: readonly string[] | null,
+  editorDirty: boolean,
+): RestoreTarget {
+  if (savedIds) {
+    if (row.kind === 'deletedKr' && !row.krIds.some((id) => savedIds.includes(id))) return 'saved';
+    if (row.kind === 'krOrder' && !sameRelativeOrder(row.base, savedIds)) return 'saved';
+  }
+  return editorDirty ? 'dirty' : 'untouched';
+}
+
 /** S3§12.3 for a text edit row against the key results saved now. */
 export function textEditTarget(
   row: Extract<DraftRow, { kind: 'textEdit' }>,
@@ -161,4 +227,13 @@ export function textEditTarget(
   )
     return 'saved';
   return editorDirty ? 'dirty' : 'untouched';
+}
+
+/**
+ * S3§12.3 / §12.7 / §12.7z: after 恢复 the focus goes to the first kind in bar order: the
+ * objective, the first key result text, else (only delete / order) the key results container (「关键结果」 group).
+ */
+export function noteFocusId(objective: boolean, firstKrId: string | undefined): string {
+  if (objective) return 'edit-objective';
+  return firstKrId ? `edit-kr-${firstKrId}` : 'edit-krs';
 }

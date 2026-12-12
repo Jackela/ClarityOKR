@@ -84,11 +84,9 @@ describe('TextEditComponent (spec §3.9, §3.9a, T13)', () => {
     expect(labelOf('edit-metric-1')).toBe('关键结果 2 的度量（怎样算 0–100%）');
   });
 
-  it('has exactly two inputs per key result (text and metric) and no remove entry (G10)', () => {
+  it('has exactly two inputs per key result (text and metric); G10 buttons are in text-edit.kr-actions.test.ts', () => {
     expect(root().querySelectorAll('textarea')).toHaveLength(1 + 2 * 2);
-    expect(root().textContent).not.toMatch(/移除关键结果|删除关键结果/);
-    const names = Array.from(root().querySelectorAll('button')).map((b) => b.textContent!.trim());
-    expect(names.some((n) => n.includes('移除') || n.includes('删除'))).toBe(false);
+    expect(root().textContent).not.toMatch(/移除关键结果/);
   });
 
   it('shows the emoji-counts-as-one explanation and the progress note once, above the fields', () => {
@@ -114,7 +112,7 @@ describe('TextEditComponent (spec §3.9, §3.9a, T13)', () => {
     expect(area('edit-kr-0').placeholder).toBe('写下一个可衡量的关键结果');
   });
 
-  it('Tab order in the DOM: objective → KR1 → KR1 metric → KR2 → KR2 metric → 撤销 → 重做 → 取消 → 保存', () => {
+  it('Tab order in the DOM (T13): objective → [上移 1 → 下移 1 → 删除 1] → KR1 → KR1 metric → … → 撤销 → 重做 → 取消 → 保存', () => {
     host().canUndo = true;
     host().canRedo = true;
     host().canSave = true;
@@ -124,8 +122,14 @@ describe('TextEditComponent (spec §3.9, §3.9a, T13)', () => {
     );
     expect(order).toEqual([
       'edit-objective',
+      'kr-up-0',
+      'kr-down-0',
+      'kr-delete-0',
       'edit-kr-0',
       'edit-metric-0',
+      'kr-up-1',
+      'kr-down-1',
+      'kr-delete-1',
       'edit-kr-1',
       'edit-metric-1',
       'edit-undo',
@@ -163,28 +167,49 @@ describe('TextEditComponent (spec §3.9, §3.9a, T13)', () => {
 
   describe('bottom bar', () => {
     it('undo / redo / save are disabled without history, change or validity; cancel is not', () => {
-      expect(q<HTMLButtonElement>('edit-undo')!.disabled).toBe(true);
-      expect(q<HTMLButtonElement>('edit-redo')!.disabled).toBe(true);
+      // #119: undo / redo at the end of the history are aria-disabled (focusable); save stays native
+      const ariaDisabled = (id: string): boolean =>
+        q<HTMLButtonElement>(id)!.getAttribute('aria-disabled') === 'true';
+      expect(ariaDisabled('edit-undo')).toBe(true);
+      expect(ariaDisabled('edit-redo')).toBe(true);
+      expect(q<HTMLButtonElement>('edit-undo')!.disabled).toBe(false);
+      expect(q<HTMLButtonElement>('edit-redo')!.disabled).toBe(false);
       expect(q<HTMLButtonElement>('edit-save')!.disabled).toBe(true);
       expect(q<HTMLButtonElement>('edit-cancel')!.disabled).toBe(false);
       host().canUndo = true;
       host().canSave = true;
       render();
-      expect(q<HTMLButtonElement>('edit-undo')!.disabled).toBe(false);
-      expect(q<HTMLButtonElement>('edit-redo')!.disabled).toBe(true);
+      expect(ariaDisabled('edit-undo')).toBe(false);
+      expect(ariaDisabled('edit-redo')).toBe(true);
       expect(q<HTMLButtonElement>('edit-save')!.disabled).toBe(false);
+    });
+
+    it('#119 activating an aria-disabled undo / redo (click, Enter, Space) emits nothing', () => {
+      for (const id of ['edit-undo', 'edit-redo']) {
+        const button = q<HTMLButtonElement>(id)!;
+        button.focus();
+        button.click();
+        for (const keyName of ['Enter', ' ']) {
+          button.dispatchEvent(new KeyboardEvent('keydown', { key: keyName, bubbles: true }));
+          button.dispatchEvent(new KeyboardEvent('keyup', { key: keyName, bubbles: true }));
+        }
+        render();
+        expect(document.activeElement).toBe(button);
+      }
+      // (focus changes may log 'boundary'; nothing may undo or redo)
+      expect(host().log.filter((entry) => entry !== 'boundary')).toEqual([]);
     });
 
     it('undo / redo show icon + text and their tooltips name the shortcuts', () => {
       const undo = root().querySelector('clarityokr-button[title]')!;
-      expect(undo.getAttribute('title')).toBe('撤销文字修改（Ctrl/⌘+Z）');
+      expect(undo.getAttribute('title')).toBe('撤销编辑（Ctrl/⌘+Z）');
       expect(root().querySelectorAll('clarityokr-button[title]')[1]!.getAttribute('title')).toBe(
-        '重做文字修改（Ctrl/⌘+Shift+Z）',
+        '重做编辑（Ctrl/⌘+Shift+Z）',
       );
       expect(q('edit-undo')!.textContent).toContain('撤销');
       expect(q('edit-undo')!.querySelector('svg')).not.toBeNull();
-      expect(q('edit-undo')!.getAttribute('aria-label')).toBe('撤销文字修改');
-      expect(q('edit-redo')!.getAttribute('aria-label')).toBe('重做文字修改');
+      expect(q('edit-undo')!.getAttribute('aria-label')).toBe('撤销编辑');
+      expect(q('edit-redo')!.getAttribute('aria-label')).toBe('重做编辑');
     });
 
     it('clicks emit undo / redo / cancel / save', () => {

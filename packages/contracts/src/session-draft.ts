@@ -179,6 +179,25 @@ export const addedKrDraftRowSchema = z.strictObject({
     .min(1)
     .max(100),
 });
+/**
+ * #119 (S3§12.7z): saved key results deleted in the text edit, not saved yet (form order of the
+ * edit's start). A key result added in the same edit and deleted again is not in it.
+ */
+export const deletedKrDraftRowSchema = z.strictObject({
+  kind: z.literal('deletedKr'),
+  okrId: id,
+  krIds: z.array(id).min(1).max(100),
+});
+/**
+ * #119 (S3§12.7z): the key result order changed in the text edit. `base` = the ids in their
+ * saved order when editing began; `order` = the ids in the form then (added ones included).
+ */
+export const krOrderDraftRowSchema = z.strictObject({
+  kind: z.literal('krOrder'),
+  okrId: id,
+  base: z.array(id).max(100),
+  order: z.array(id).min(2).max(100),
+});
 /** The review tab of one OKR (sticky window). `base` = the saved review when typing began. */
 export const reviewDraftRowSchema = z.strictObject({
   kind: z.literal('review'),
@@ -191,6 +210,8 @@ export const draftRowSchema = z.discriminatedUnion('kind', [
   objectiveDraftRowSchema,
   textEditDraftRowSchema,
   addedKrDraftRowSchema,
+  deletedKrDraftRowSchema,
+  krOrderDraftRowSchema,
   reviewDraftRowSchema,
 ]);
 export type WizardDraftRow = z.infer<typeof wizardDraftRowSchema>;
@@ -198,6 +219,8 @@ export type TextEditDraftRow = z.infer<typeof textEditDraftRowSchema>;
 export type ReviewDraftRow = z.infer<typeof reviewDraftRowSchema>;
 export type ObjectiveDraftRow = z.infer<typeof objectiveDraftRowSchema>;
 export type AddedKrDraftRow = z.infer<typeof addedKrDraftRowSchema>;
+export type DeletedKrDraftRow = z.infer<typeof deletedKrDraftRowSchema>;
+export type KrOrderDraftRow = z.infer<typeof krOrderDraftRowSchema>;
 export type DraftRow = z.infer<typeof draftRowSchema>;
 export type DraftSections = z.infer<typeof sections>;
 
@@ -223,6 +246,10 @@ export function draftRowKey(row: DraftRow): string {
       return `textEdit:${row.okrId}:${row.krId}`;
     case 'addedKr':
       return `addedKr:${row.okrId}`;
+    case 'deletedKr':
+      return `deletedKr:${row.okrId}`;
+    case 'krOrder':
+      return `krOrder:${row.okrId}`;
     case 'review':
       return `review:${row.okrId}`;
   }
@@ -231,7 +258,11 @@ export function draftRowKey(row: DraftRow): string {
 /** A row the bar shows, with what its line needs (resolved by the main process). */
 export type ResolvedDraftRow =
   | { key: string; row: WizardDraftRow }
-  | { key: string; row: ObjectiveDraftRow | AddedKrDraftRow; okrTitle: string }
+  | {
+      key: string;
+      row: ObjectiveDraftRow | AddedKrDraftRow | DeletedKrDraftRow | KrOrderDraftRow;
+      okrTitle: string;
+    }
   | { key: string; row: TextEditDraftRow; okrTitle: string; krIndex: number }
   | { key: string; row: ReviewDraftRow; okrTitle: string; period: string | null };
 
@@ -257,15 +288,18 @@ export function draftsEnabled(storageMode: 'normal' | 'fresh-file' | 'memory'): 
 }
 
 /**
- * Fixed order of the lines (S3§12.2 / §12.7): wizard, objective text, key result texts, added
- * key results, review.
+ * Fixed order of the lines (S3§12.2 / §12.7 / §12.7z): wizard, objective text, key result
+ * texts, added key results, deleted key results, key result order, review. 恢复 applies them in
+ * the same order, so the order is computed last and skips deleted key results.
  */
 const ORDER: Record<DraftRow['kind'], number> = {
   wizard: 0,
   objective: 1,
   textEdit: 2,
   addedKr: 3,
-  review: 4,
+  deletedKr: 4,
+  krOrder: 5,
+  review: 6,
 };
 export function sortDraftRows<T extends { row: DraftRow }>(rows: readonly T[]): T[] {
   return [...rows].sort((a, b) => ORDER[a.row.kind] - ORDER[b.row.kind]);
@@ -332,4 +366,31 @@ export function truncateDraftTitle(title: string): string {
   if (countGraphemes(title) <= DRAFT_TITLE_FULL_MAX) return title;
   const kept = splitGraphemes(title).slice(0, DRAFT_TITLE_KEEP).join('');
   return `${kept.replace(TRAILING_SPACES, '')}…`;
+}
+
+/**
+ * #119 S3§12.7z 「KR 组成变了之后的顺序」: the order to restore given the drafted order and the ids
+ * in the form now. Ids still there keep the drafted relative order; ids added since the draft go
+ * last in their current order; ids no longer there are skipped. `null` = fewer than 2 drafted
+ * ids left (the row is void and counts as gone); the same order as now is returned as is (the
+ * caller voids the row silently).
+ */
+export function planKrOrder(
+  drafted: readonly string[],
+  current: readonly string[],
+): string[] | null {
+  const now = new Set(current);
+  const kept = drafted.filter((id) => now.has(id));
+  if (kept.length < 2) return null;
+  const inDraft = new Set(kept);
+  return [...kept, ...current.filter((id) => !inDraft.has(id))];
+}
+
+/** The ids of `b` that are also in `a` come in the same relative order in both. */
+export function sameRelativeOrder(a: readonly string[], b: readonly string[]): boolean {
+  const inA = new Set(a);
+  const inB = new Set(b);
+  const x = a.filter((id) => inB.has(id));
+  const y = b.filter((id) => inA.has(id));
+  return x.length === y.length && x.every((id, i) => id === y[i]);
 }

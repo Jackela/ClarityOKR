@@ -250,7 +250,7 @@ describe('Sticky note DOM with actual edit store and gateway', () => {
     expect(legacyCalls()).toEqual([]);
   });
 
-  it('#118 → #117: the switch-OKR confirm body is exactly 「你修改的文字还没有保存。」 (wizard input does not change it)', async () => {
+  it('#118 → #117: the switch-OKR confirm body is exactly 「你对这个 OKR 的修改还没有保存。」 (wizard input does not change it)', async () => {
     // AppComponent asks this confirm when the main-window wizard has input AND the note's text
     // edit is dirty (app.draft-restore.test.ts); the note never words it differently.
     await enterEdit();
@@ -260,7 +260,7 @@ describe('Sticky note DOM with actual edit store and gateway', () => {
     const dialog = element('discard-dialog');
     expect(dialog.textContent).toContain('放弃未保存的修改？');
     expect(dialog.querySelector('.dialog__body')!.textContent!.trim()).toBe(
-      '你修改的文字还没有保存。',
+      '你对这个 OKR 的修改还没有保存。',
     );
     element('dialog-cancel').click();
     await render();
@@ -307,6 +307,53 @@ describe('Sticky note DOM with actual edit store and gateway', () => {
     expect(note.restoreDraft({ krs })).toBe(true);
     expect(note.restoreDraft({ krs: [], added })).toBe(true);
     expect(snapshot()).toEqual(once);
+  });
+
+  it('#119 S3§12.7z restoreDraft applies deletes then the order, still unsaved', async () => {
+    expect(
+      note.restoreDraft({
+        krs: [],
+        added: [{ id: 'n1', statement: 'Drafted added', successMetric: '' }],
+        order: ['n1', 'second', 'first'],
+      }),
+    ).toBe(true);
+    await render();
+    expect(store.draftKeyResults().map((kr) => kr.id)).toEqual(['n1', 'second', 'first']);
+    expect(store.isDirty()).toBe(true);
+    store.cancelEdits();
+    await render();
+    expect(note.restoreDraft({ krs: [], deleted: ['first'] })).toBe(true);
+    expect(store.draftKeyResults().map((kr) => kr.id)).toEqual(['second']);
+    expect(store.isDirty()).toBe(true);
+  });
+
+  it('#119 S3§12.7z: a KR edited and then deleted is still deleted after 恢复 (restore order)', async () => {
+    expect(
+      note.restoreDraft({
+        krs: [{ krId: 'first', statement: 'Edited first', successMetric: '' }],
+        deleted: ['first'],
+      }),
+    ).toBe(true);
+    expect(store.draftKeyResults().map((kr) => kr.id)).toEqual(['second']);
+  });
+
+  it('#119 S3§12.7z: one 恢复 of all kinds = restoring kind by kind', async () => {
+    const added = [{ id: 'n1', statement: 'Drafted added', successMetric: '' }];
+    const deleted = ['first'];
+    const order = ['n1', 'second'];
+    const snapshot = () => ({
+      krs: store.draftKeyResults().map((kr) => ({ ...kr })),
+      dirty: store.isDirty(),
+    });
+    expect(note.restoreDraft({ krs: [], added, deleted, order })).toBe(true);
+    const once = snapshot();
+    store.cancelEdits();
+    await render();
+    expect(note.restoreDraft({ krs: [], added })).toBe(true);
+    expect(note.restoreDraft({ krs: [], deleted })).toBe(true);
+    expect(note.restoreDraft({ krs: [], order })).toBe(true);
+    expect(snapshot()).toEqual(once);
+    expect(once.krs.map((kr) => kr.id)).toEqual(['n1', 'second']);
   });
 
   it('blur and paste in the real form start a new undo step (spec §3.9)', async () => {

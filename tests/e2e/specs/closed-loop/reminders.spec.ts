@@ -8,7 +8,7 @@ import { test, expect } from '../../fixtures';
 import { MAIN_DIST, ROOT, extraElectronArgs, getElectronEnv } from '../../helpers/build-check';
 import { getElectronLaunchOptions } from '../../helpers/electron-ci';
 import { fixMainContentSize } from '../../helpers/main-window-size';
-import { axe, invoke, openSticky, setTheme, shot } from '../../helpers/closed-loop';
+import { axe, capture, invoke, openSticky, setTheme, shot } from '../../helpers/closed-loop';
 
 /**
  * #54 in-app reminders (S1§11) against the real main process, with the reminder clock faked
@@ -68,10 +68,19 @@ async function setStickyWidth(app: ElectronApplication, width: number): Promise<
   }, width);
 }
 
-async function both(page: Page, name: string): Promise<void> {
+/** ci: also writes the shots into S3_12_SHOTS_DIR, which CI keeps as a workflow artifact. */
+async function both(page: Page, name: string, ci = false): Promise<void> {
+  const keep = async (n: string): Promise<void> => {
+    const dir = process.env.S3_12_SHOTS_DIR;
+    if (!ci || !dir) return;
+    mkdirSync(dir, { recursive: true });
+    await capture(page, join(dir, `${n}.png`), n);
+  };
   await shot(page, `${name}-light`);
+  await keep(`${name}-light`);
   await setTheme(page, 'dark');
   await shot(page, `${name}-dark`);
+  await keep(`${name}-dark`);
   await setTheme(page, 'light');
 }
 
@@ -662,7 +671,7 @@ test.describe('#54 in-app reminders (fake time)', () => {
     const keep = dialog.getByRole('button', { name: '继续编辑' });
     await expect(keep).toBeFocused();
     expect(await focusVisible(keep)).toBe(true);
-    await both(sticky, 'S2-14-goreview-unsaved-edit-confirm-focus');
+    await both(sticky, 'S2-14-goreview-unsaved-edit-confirm-focus', true);
 
     // 继续编辑 (Enter on the default focus): the edits stay, no quarter switch
     await sticky.keyboard.press('Enter');

@@ -2,11 +2,13 @@ import {
   type AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   EventEmitter,
   Input,
   Output,
   type QueryList,
   ViewChildren,
+  inject,
   signal,
 } from '@angular/core';
 
@@ -16,6 +18,8 @@ import { COPY } from './copy';
 import { TextFieldComponent } from './text-field.component';
 import { evaluateText } from './text-limit';
 import { TEXT_LIMITS } from '@clarityokr/contracts';
+
+import { announceAgain } from './announce';
 
 export type TextSaveFailure = 'none' | 'failed' | 'over_limit';
 
@@ -57,35 +61,135 @@ export type TextSaveFailure = 'none' | 'failed' | 'over_limit';
           (valueChange)="onObjective($event)"
         />
 
-        @for (kr of keyResults; track kr.id; let i = $index) {
-          <div class="edit__kr" data-testid="edit-kr">
-            <clarityokr-text-field
-              [id]="'edit-kr-' + kr.id"
-              [label]="t.keyResult(i + 1)"
-              [value]="kr.statement"
-              [maxLength]="limits.keyResult"
-              [rows]="2"
-              [readonly]="saving"
-              [required]="true"
-              [placeholder]="t.krPlaceholder"
-              [emptyError]="showEmpty(kr.id) ? t.krEmpty : ''"
-              [testId]="'edit-kr-' + i"
-              (valueChange)="onStatement(kr.id, $event)"
-            />
-            <clarityokr-text-field
-              [id]="'edit-metric-' + kr.id"
-              [label]="t.metricShort"
-              [srPrefix]="'关键结果 ' + (i + 1) + ' 的'"
-              [value]="kr.successMetric"
-              [maxLength]="limits.successMetric"
-              [rows]="1"
-              [readonly]="saving"
-              [placeholder]="t.metricPlaceholder"
-              [testId]="'edit-metric-' + i"
-              (valueChange)="onMetric(kr.id, $event)"
-            />
-          </div>
-        }
+        <!-- #119 S3§12.7z (decision.md C): the container of all key results; the focus goes here
+             after restoring a delete / order draft. Same flex gap as .edit__body, so no layout shift. -->
+        <div
+          id="edit-krs"
+          class="edit__krs"
+          role="group"
+          tabindex="-1"
+          data-testid="edit-krs"
+          [attr.aria-label]="t.krsLabel"
+        >
+          @for (kr of keyResults; track kr.id; let i = $index; let last = $last) {
+            <div
+              class="edit__kr"
+              data-testid="edit-kr"
+              role="group"
+              [attr.aria-labelledby]="'edit-kr-' + kr.id + '-label'"
+            >
+              <clarityokr-text-field
+                [id]="'edit-kr-' + kr.id"
+                [label]="t.keyResult(i + 1)"
+                [labelActions]="true"
+                [value]="kr.statement"
+                [maxLength]="limits.keyResult"
+                [rows]="2"
+                [readonly]="saving"
+                [required]="true"
+                [placeholder]="t.krPlaceholder"
+                [emptyError]="showEmpty(kr.id) ? t.krEmpty : ''"
+                [testId]="'edit-kr-' + i"
+                (valueChange)="onStatement(kr.id, $event)"
+              >
+                <div fieldLabelActions class="kr-actions" data-testid="kr-actions">
+                  <span class="kr-tip-wrap">
+                    <button
+                      type="button"
+                      class="kr-btn"
+                      [attr.data-testid]="'kr-up-' + i"
+                      [attr.aria-label]="t.moveUpKr(i + 1)"
+                      [attr.aria-disabled]="i === 0 ? 'true' : null"
+                      [attr.aria-describedby]="i === 0 ? 'kr-up-tip-' + kr.id : null"
+                      [attr.title]="i === 0 ? t.firstHint : t.moveUpKr(i + 1)"
+                      (click)="onMove(kr.id, i, -1)"
+                    >
+                      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                        <path
+                          d="M8 13V3 M4 7l4-4 4 4"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.5"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        />
+                      </svg>
+                    </button>
+                    <span class="kr-tip" role="tooltip" [id]="'kr-up-tip-' + kr.id">{{
+                      i === 0 ? t.firstHint : t.moveUpKr(i + 1)
+                    }}</span>
+                  </span>
+                  <span class="kr-tip-wrap">
+                    <button
+                      type="button"
+                      class="kr-btn"
+                      [attr.data-testid]="'kr-down-' + i"
+                      [attr.aria-label]="t.moveDownKr(i + 1)"
+                      [attr.aria-disabled]="last ? 'true' : null"
+                      [attr.aria-describedby]="last ? 'kr-down-tip-' + kr.id : null"
+                      [attr.title]="last ? t.lastHint : t.moveDownKr(i + 1)"
+                      (click)="onMove(kr.id, i, 1)"
+                    >
+                      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                        <path
+                          d="M8 3v10 M4 9l4 4 4-4"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.5"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        />
+                      </svg>
+                    </button>
+                    <span class="kr-tip" role="tooltip" [id]="'kr-down-tip-' + kr.id">{{
+                      last ? t.lastHint : t.moveDownKr(i + 1)
+                    }}</span>
+                  </span>
+                  <span class="kr-tip-wrap kr-tip-wrap--delete">
+                    <button
+                      type="button"
+                      class="kr-btn kr-btn--delete"
+                      [attr.data-testid]="'kr-delete-' + i"
+                      [attr.aria-label]="t.deleteKr(i + 1)"
+                      [attr.aria-disabled]="keyResults.length <= 1 ? 'true' : null"
+                      [attr.aria-describedby]="
+                        keyResults.length <= 1 ? 'kr-delete-tip-' + kr.id : null
+                      "
+                      [attr.title]="keyResults.length <= 1 ? t.deleteLastHint : t.deleteKr(i + 1)"
+                      (click)="onDelete(kr.id, i)"
+                    >
+                      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                        <path
+                          d="M3 4.5h10 M6.5 4.5V3h3v1.5 M4.5 4.5l.6 8.5h5.8l.6-8.5 M7 7v4 M9 7v4"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.5"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        />
+                      </svg>
+                    </button>
+                    <span class="kr-tip" role="tooltip" [id]="'kr-delete-tip-' + kr.id">{{
+                      keyResults.length <= 1 ? t.deleteLastHint : t.deleteKr(i + 1)
+                    }}</span>
+                  </span>
+                </div>
+              </clarityokr-text-field>
+              <clarityokr-text-field
+                [id]="'edit-metric-' + kr.id"
+                [label]="t.metricShort"
+                [srPrefix]="'关键结果 ' + (i + 1) + ' 的'"
+                [value]="kr.successMetric"
+                [maxLength]="limits.successMetric"
+                [rows]="1"
+                [readonly]="saving"
+                [placeholder]="t.metricPlaceholder"
+                [testId]="'edit-metric-' + i"
+                (valueChange)="onMetric(kr.id, $event)"
+              />
+            </div>
+          }
+        </div>
       </div>
 
       @if (saveError !== 'none') {
@@ -96,6 +200,7 @@ export type TextSaveFailure = 'none' | 'failed' | 'over_limit';
       @if (saving) {
         <span class="sr-only" role="status">{{ t.saving }}</span>
       }
+      <span class="sr-only" role="status" data-testid="kr-live">{{ krLive() }}</span>
       <span id="edit-save-hint" class="sr-only">{{ hint() }}</span>
 
       <div class="edit__bar" data-testid="edit-bar">
@@ -105,8 +210,9 @@ export type TextSaveFailure = 'none' | 'failed' | 'over_limit';
             size="sm"
             testId="edit-undo"
             [attr.title]="t.undoTitle"
-            [ariaLabel]="t.undo + '文字修改'"
-            [disabled]="!canUndo || saving"
+            [ariaLabel]="t.undo + '编辑'"
+            [disabled]="saving"
+            [ariaDisabled]="!canUndo && !saving"
             (onClick)="undo.emit()"
           >
             <svg class="edit__icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
@@ -126,8 +232,9 @@ export type TextSaveFailure = 'none' | 'failed' | 'over_limit';
             size="sm"
             testId="edit-redo"
             [attr.title]="t.redoTitle"
-            [ariaLabel]="t.redo + '文字修改'"
-            [disabled]="!canRedo || saving"
+            [ariaLabel]="t.redo + '编辑'"
+            [disabled]="saving"
+            [ariaDisabled]="!canRedo && !saving"
             (onClick)="redo.emit()"
           >
             <svg class="edit__icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
@@ -193,8 +300,16 @@ export class TextEditComponent implements AfterViewInit {
   /** The current undo step ends here (blur, paste): the next typing starts a new one. */
   @Output() boundary = new EventEmitter<void>();
   @Output() cancel = new EventEmitter<void>();
+  /** #119 §3.9b: delete this key result from the draft (never emitted for a disabled button). */
+  @Output() deleteKr = new EventEmitter<string>();
+  /** #119 §3.9b: move this key result one place up (-1) or down (+1). */
+  @Output() moveKr = new EventEmitter<{ id: string; direction: -1 | 1 }>();
+
+  /** #119: the role=status sentence after a delete / move. */
+  readonly krLive = signal('');
 
   readonly t = COPY.edit;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly limits = TEXT_LIMITS;
 
   @ViewChildren(TextFieldComponent) private fields!: QueryList<TextFieldComponent>;
@@ -268,6 +383,42 @@ export class TextEditComponent implements AfterViewInit {
     this.boundary.emit();
     if (target.id === 'edit-objective') this.touch('objective');
     else if (target.id.startsWith('edit-kr-')) this.touch(target.id.slice('edit-kr-'.length));
+  }
+
+  /**
+   * #119 「删除关键结果 {n}」. A disabled button (only one key result left, or saving) does
+   * nothing at all: no change, no undo step, no announcement (G10 ③b). The focus goes to the
+   * delete button of the key result now in this place, or of the new last one.
+   */
+  onDelete(id: string, index: number): void {
+    if (this.saving || this.keyResults.length <= 1) return;
+    this.deleteKr.emit(id);
+    announceAgain(this.krLive, this.t.deletedLive(index + 1));
+    this.focusLater(() => `kr-delete-${Math.min(index, this.keyResults.length - 1)}`);
+  }
+
+  /**
+   * #119 「上移 / 下移关键结果 {n}」. Disabled at the first / last place (and while saving): does
+   * nothing. The focus follows the key result and stays on the same kind of button.
+   */
+  onMove(id: string, index: number, direction: -1 | 1): void {
+    const target = index + direction;
+    if (this.saving || target < 0 || target >= this.keyResults.length) return;
+    this.moveKr.emit({ id, direction });
+    announceAgain(
+      this.krLive,
+      direction < 0 ? this.t.movedUpLive(target + 1) : this.t.movedDownLive(target + 1),
+    );
+    this.focusLater(() => `kr-${direction < 0 ? 'up' : 'down'}-${target}`);
+  }
+
+  /** Focus a button by test id once the list has been re-rendered. */
+  private focusLater(testId: () => string): void {
+    setTimeout(() => {
+      this.host.nativeElement
+        .querySelector<HTMLElement>(`[data-testid="${testId()}"]`)
+        ?.focus({ focusVisible: true } as FocusOptions);
+    }, 0);
   }
 
   /** Explains the disabled save button: the first thing that is empty or over its limit. */

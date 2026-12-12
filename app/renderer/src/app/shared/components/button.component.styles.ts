@@ -38,6 +38,12 @@ export const buttonStyles = [
       opacity: 0.5;
     }
 
+    /* #119 (spec v4.8 §3.9b): aria-disabled keeps the focus; 60% like the other disabled controls */
+    .btn.btn--disabled[aria-disabled='true'] {
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+
     .btn--loading { cursor: wait; }
 
     .btn__spinner {
@@ -179,14 +185,14 @@ export const buttonStyles = [
       border: 1px solid var(--color-border);
     }
 
-    .btn--ghost:not(:disabled):hover {
+    .btn--ghost:not(:disabled):not(.btn--disabled):hover {
       background: var(--color-bg-secondary);
       border-color: var(--color-border-strong);
       color: var(--color-text-primary);
       transform: translateY(-1px);
     }
 
-    .btn--ghost:not(:disabled):active {
+    .btn--ghost:not(:disabled):not(.btn--disabled):active {
       transform: scale(0.98);
       background: var(--color-bg-tertiary);
     }

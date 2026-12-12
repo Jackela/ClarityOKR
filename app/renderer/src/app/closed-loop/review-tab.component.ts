@@ -162,8 +162,9 @@ interface SnapshotRow {
                           >
                         }
                         <span [class]="'tag tag--' + row.status">
-                          <span aria-hidden="true">{{ icon[row.status] }} </span
-                          >{{ label[row.status] }}
+                          <span aria-hidden="true">{{ icon[row.status] }} </span>{{
+                            label[row.status]
+                          }}
                         </span>
                       </td>
                     </tr>

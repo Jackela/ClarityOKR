@@ -26,6 +26,8 @@
         (boundary)="editor.breakCoalescing()"
         (save)="save()"
         (cancel)="cancel()"
+        (deleteKr)="editor.deleteKeyResult($event)"
+        (moveKr)="editor.moveKeyResult($event.id, $event.direction)"
       />
     } @else {
       @if (showPinBanner()) {

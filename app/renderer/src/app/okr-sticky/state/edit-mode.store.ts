@@ -255,6 +255,66 @@ export class EditModeStore {
     this.record(`add:${id}`, false);
   }
 
+  /**
+   * #119 (spec §3.9b): removes a key result from the draft. Never the last one (at least one
+   * stays). One undo step of its own; takes effect only on save, where the main process marks it
+   * removed (`removed_at`, progress kept), the same way 「重新生成」 removes key results.
+   * Returns false when nothing changed.
+   */
+  deleteKeyResult(id: string): boolean {
+    const list = this._state().draftKeyResults;
+    const index = list.findIndex((kr) => kr.id === id);
+    if (index === -1 || list.length <= 1) return false;
+    this._state.update((state) =>
+      recalculateState({
+        ...state,
+        draftKeyResults: state.draftKeyResults.filter((kr) => kr.id !== id),
+      }),
+    );
+    this.record(`delete:${id}`, false);
+    return true;
+  }
+
+  /**
+   * #119 (spec §3.9b): moves a key result one place up (-1) or down (+1). Nothing happens at the
+   * first / last place. One undo step of its own. Returns false when nothing changed.
+   */
+  moveKeyResult(id: string, direction: -1 | 1): boolean {
+    const list = this._state().draftKeyResults;
+    const index = list.findIndex((kr) => kr.id === id);
+    const target = index + direction;
+    if (index === -1 || target < 0 || target >= list.length) return false;
+    this._state.update((state) => {
+      const next = [...state.draftKeyResults];
+      [next[index], next[target]] = [next[target], next[index]];
+      return recalculateState({ ...state, draftKeyResults: next });
+    });
+    this.record(`move:${id}`, false);
+    return true;
+  }
+
+  /**
+   * #119 S3§12.7z 恢复 of an order draft: puts the key results in this order (ids that are not in
+   * the form are ignored, missing ones keep their place at the end). One undo step.
+   */
+  reorderKeyResults(ids: readonly string[]): boolean {
+    const list = this._state().draftKeyResults;
+    const byId = new Map(list.map((kr) => [kr.id, kr]));
+    const wanted = ids.filter((id) => byId.has(id));
+    const rest = list.filter((kr) => !wanted.includes(kr.id));
+    const next = [
+      ...wanted.flatMap((id) => {
+        const kr = byId.get(id);
+        return kr ? [kr] : [];
+      }),
+      ...rest,
+    ];
+    if (next.every((kr, i) => kr.id === list[i]?.id)) return false;
+    this._state.update((state) => recalculateState({ ...state, draftKeyResults: next }));
+    this.record('reorder', false);
+    return true;
+  }
+
   /** Steps back one text state. Does nothing at the start of the history. */
   undo(): void {
     if (!this.canUndo()) return;
@@ -299,6 +359,8 @@ export class EditModeStore {
     // The history is kept: the saved text is simply the entry the cursor is on.
     this.savedIndex = this.cursor();
     this.lastKey = null;
+    const draftIds = new Set(currentState.draftKeyResults.map((kr) => kr.id));
+    this.afterSave(currentState.originalKeyResults.some((kr) => !draftIds.has(kr.id)));
 
     return {
       objective: currentState.draftObjective,
@@ -361,6 +423,21 @@ export class EditModeStore {
     if (!this.history()[index]) return;
     this.history.set(this.history().slice(0, index + 1));
     this.moveTo(index);
+  }
+
+  /**
+   * #119 decision D (产品经理 2026-12-09): a save that removes at least one saved key result
+   * (the main process writes its `removed_at`) clears the WHOLE undo / redo history, text
+   * steps included; undo must never bring a removed key result back. A save with only text or
+   * order changes keeps the history (spec §3.9). A key result added in this edit and deleted
+   * before saving, or a delete undone before saving, removes nothing: the history stays.
+   */
+  private afterSave(removedSavedKeyResult: boolean): void {
+    if (!removedSavedKeyResult) return;
+    const entry = this.history()[this.cursor()];
+    this.history.set(entry ? [entry] : []);
+    this.cursor.set(entry ? 0 : -1);
+    this.savedIndex = this.cursor();
   }
 
   // === History plumbing ===

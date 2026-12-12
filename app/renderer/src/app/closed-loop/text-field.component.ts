@@ -29,8 +29,17 @@ import { evaluateText, type TextLimitKind, type TextLimitState } from './text-li
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="field">
-      <!-- prettier-ignore -->
-      <label class="field__label" [for]="id">@if (srPrefix) {<span class="sr-only">{{ srPrefix }}</span>}{{ label }}</label>
+      @if (labelActions) {
+        <!-- #119 §3.9b: label row with buttons on the right (only the key result text field). -->
+        <div class="field__label-row">
+          <!-- prettier-ignore -->
+          <label class="field__label" [id]="id + '-label'" [for]="id">@if (srPrefix) {<span class="sr-only">{{ srPrefix }}</span>}{{ label }}</label>
+          <ng-content select="[fieldLabelActions]" />
+        </div>
+      } @else {
+        <!-- prettier-ignore -->
+        <label class="field__label" [id]="id + '-label'" [for]="id">@if (srPrefix) {<span class="sr-only">{{ srPrefix }}</span>}{{ label }}</label>
+      }
       <textarea
         #input
         class="field__input"
@@ -88,6 +97,8 @@ export class TextFieldComponent implements OnChanges {
   @Input() announceName = '';
   /** Read before the visible label (e.g. 「关键结果 1 的」 before 「度量（…）」). */
   @Input() srPrefix = '';
+  /** #119: show the label in a 32px row with the projected fieldLabelActions content on the right. */
+  @Input() labelActions = false;
   @Input() value = '';
   @Input({ required: true }) maxLength = 200;
   @Input() rows = 2;

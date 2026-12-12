@@ -1,3 +1,4 @@
+import { planKrOrder } from '@clarityokr/contracts';
 /**
  * Component that renders an OKR as a sticky note card.
  *
@@ -228,9 +229,22 @@ export class OkrStickyNoteComponent implements OnChanges {
     objective?: string;
     krs: readonly { krId: string; statement: string; successMetric: string }[];
     added?: readonly { id: string; statement: string; successMetric: string }[];
+    /** #119 S3§12.7z: saved key results to delete again (the ones still there). */
+    deleted?: readonly string[];
+    /** #119 S3§12.7z: the drafted order (computed last, after the deletes). */
+    order?: readonly string[];
   }): boolean {
     const added = draft.added ?? [];
-    if (draft.objective === undefined && draft.krs.length === 0 && added.length === 0) return false;
+    const deleted = draft.deleted ?? [];
+    const order = draft.order ?? [];
+    if (
+      draft.objective === undefined &&
+      draft.krs.length === 0 &&
+      added.length === 0 &&
+      deleted.length === 0 &&
+      order.length === 0
+    )
+      return false;
     if (!this.editor.isEditing()) this.beginEdit();
     if (!this.editor.isEditing()) return false;
     const ids = new Set(this.editor.draftKeyResults().map((kr) => kr.id));
@@ -248,6 +262,15 @@ export class OkrStickyNoteComponent implements OnChanges {
         statement: kr.statement,
         successMetric: kr.successMetric,
       });
+    }
+    // Restore order (S3§12.7z): objective → KR text → added → delete → order.
+    for (const id of deleted) this.editor.deleteKeyResult(id);
+    if (order.length > 0) {
+      const plan = planKrOrder(
+        order,
+        this.editor.draftKeyResults().map((kr) => kr.id),
+      );
+      if (plan) this.editor.reorderKeyResults(plan);
     }
     const firstKr = draft.krs[0]?.krId ?? added[0]?.id;
     this.focusTarget.set(
