@@ -10,7 +10,7 @@
     "jest": "^30.5.2",
     "nock": "^15.0.7",
     "node-fetch": "^3.3.2",
-    "ts-jest": "^29.4.15"
+    "ts-jest": "^29.4.16"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
